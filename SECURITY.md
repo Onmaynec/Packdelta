@@ -1,9 +1,9 @@
-# Security
+# Безопасность
 
-Packdelta reads build artifacts without extracting or executing them. It is intended for inspecting artifacts you build or otherwise trust.
+Packdelta читает сборки без извлечения и запуска их содержимого. Утилита предназначена для проверки собственных или доверенных сборок.
 
-The scanner rejects path traversal, conflicting paths and archive link entries. Entry, file and total byte limits bound regular payload processing. Archive format parsers still process metadata; Packdelta is not a hardened sandbox for arbitrary hostile files.
+При сканировании отклоняются попытки выхода за пределы корневого каталога, конфликтующие пути и ссылки внутри архивов. Обработка обычных файлов ограничена числом записей, размером одного файла и суммарным объёмом данных. Парсеры форматов всё равно обрабатывают метаданные; Packdelta не является защищённой изолированной средой для произвольных вредоносных файлов.
 
-Sensitive-path checks are based on filenames, not secret contents. A passing result does not certify that a release is safe, signed, authentic or free of credentials. Reports expose names, sizes and file hashes. Review them before sharing.
+Проверка подозрительных путей основана на именах файлов, а не на анализе секретов в их содержимом. Успешная проверка не гарантирует безопасность, подлинность, наличие цифровой подписи или отсутствие учётных данных. Отчёты содержат имена, размеры и хеши файлов. Проверяйте их перед распространением.
 
-Only the latest release receives security fixes. Please report suspected vulnerabilities through the repository's private vulnerability reporting feature, if enabled. Do not include actual credentials or customer files. If private reporting is not available, open a minimal issue asking for a private contact channel without disclosing the exploit.
+Исправления безопасности выпускаются для последней версии. Сообщайте о предполагаемых уязвимостях через приватную форму GitHub, если она включена в репозитории. Не прикладывайте реальные учётные данные или файлы пользователей. Если приватная форма недоступна, создайте короткую задачу с просьбой предоставить закрытый канал связи, не раскрывая детали уязвимости.

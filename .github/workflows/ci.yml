@@ -1,4 +1,4 @@
-name: CI
+name: Проверки CI
 
 on:
   push:

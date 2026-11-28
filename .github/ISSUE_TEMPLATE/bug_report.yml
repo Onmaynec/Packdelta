@@ -1,31 +1,31 @@
-name: Bug report
-description: Report a reproducible problem
-title: "[Bug] "
+name: Сообщение об ошибке
+description: Сообщить о воспроизводимой проблеме
+title: "[Ошибка] "
 labels: ["bug"]
 body:
   - type: input
     id: version
     attributes:
-      label: Packdelta version
+      label: Версия Packdelta
       placeholder: "0.1.0"
     validations:
       required: true
   - type: input
     id: platform
     attributes:
-      label: Operating system and Python version
+      label: Операционная система и версия Python
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
-      label: Steps to reproduce
-      description: Include the exact command and a minimal example. Do not share secrets or private archives.
+      label: Шаги воспроизведения
+      description: Укажите точную команду и минимальный пример. Не прикладывайте секреты или закрытые архивы.
     validations:
       required: true
   - type: textarea
     id: expected
     attributes:
-      label: Expected and actual behavior
+      label: Ожидаемое и фактическое поведение
     validations:
       required: true

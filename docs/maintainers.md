@@ -1,16 +1,20 @@
-# Release process
+# Порядок выпуска релиза
 
-1. Update the version in pyproject.toml and src/packdelta/__init__.py.
-2. Update CHANGELOG.md and create docs/releases/vX.Y.Z.md.
-3. Run the test suite and build the release assets locally with Python 3.12:
+1. Обновите версию в `pyproject.toml` и `src/packdelta/__init__.py`.
+2. Обновите `CHANGELOG.md` и создайте файл `docs/releases/vX.Y.Z.md`.
+3. Запустите тесты и соберите релизные файлы локально с Python 3.12:
 
        python -m pip install "setuptools>=77" wheel
        python -m pip install --no-build-isolation .
        python -m unittest discover -s tests -v
        python scripts/build_release.py
 
-4. Smoke-test the wheel and the portable zipapp in a clean environment.
-5. Wait for CI to pass on the release commit.
-6. Create a branch named `release/vX.Y.Z` from the current main commit, or create and push an annotated tag matching the version. The release workflow checks the ref and metadata, builds the assets, verifies SHA256SUMS.txt, creates an annotated tag if starting from a release branch, and publishes the GitHub release.
+4. Проверьте wheel-пакет и переносимый zipapp в чистом окружении.
+5. Дождитесь успешных проверок CI для релизного коммита.
+6. Создайте ветку `release/vX.Y.Z` от актуального коммита `main` либо создайте и отправьте аннотированный тег соответствующей версии. Процесс выпуска проверит версию и метаданные, соберёт файлы, сверит `SHA256SUMS.txt`, создаст аннотированный тег при запуске из релизной ветки и опубликует GitHub Release.
 
-Do not move published tags. Correct problems in a new patch release. Do not claim a package registry distribution channel until the package is actually registered and published there.
+Не изменяйте опубликованные теги. Исправления выпускаются в новой версии. Не указывайте способ установки из реестра пакетов до фактической регистрации и публикации пакета.
+
+## Язык ведения проекта
+
+README, документация, история изменений, задачи, описания Pull Requests, коммиты и релизные заметки ведутся на русском языке. Программные идентификаторы, команды и оригинальный текст лицензии MIT сохраняются без перевода. Опубликованные теги и история коммитов не переписываются из-за смены языка документации.

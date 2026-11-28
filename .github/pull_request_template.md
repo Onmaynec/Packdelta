@@ -1,7 +1,7 @@
-## Changes
+## Изменения
 
-## How to test
+## Как проверить
 
-- [ ] Tests added or updated where relevant
-- [ ] Documentation matches behavior
-- [ ] No real secrets or private artifacts included
+- [ ] Добавлены или обновлены необходимые тесты
+- [ ] Документация соответствует поведению программы
+- [ ] Нет реальных секретов или закрытых сборок

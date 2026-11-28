@@ -1,4 +1,4 @@
-name: Release
+name: Выпуск релиза
 
 on:
   create:
@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Validate release ref
+      - name: Проверка версии и ссылки
         id: version
         run: |
           python - <<'PY'
@@ -52,7 +52,7 @@ jobs:
       - run: python -m pip install --no-build-isolation .
       - run: python -m unittest discover -s tests -v
       - run: python scripts/build_release.py
-      - name: Verify release artifacts
+      - name: Проверка релизных файлов
         run: |
           cd dist
           sha256sum --check SHA256SUMS.txt
@@ -83,7 +83,7 @@ jobs:
         with:
           name: release-assets
           path: release
-      - name: Publish GitHub release
+      - name: Публикация релиза на GitHub
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.build.outputs.tag }}

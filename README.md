@@ -3,65 +3,65 @@
 </p>
 
 <p align="center">
-  <b>Know exactly what you're shipping.</b>
+  <b>Проверяйте содержимое релиза до публикации.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Onmaynec/packdelta/actions/workflows/ci.yml"><img src="https://github.com/Onmaynec/packdelta/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="https://github.com/Onmaynec/packdelta/releases/latest"><img src="https://img.shields.io/github/v/release/Onmaynec/packdelta" alt="Latest release"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Onmaynec/packdelta" alt="License"></a>
+  <a href="https://github.com/Onmaynec/packdelta/actions/workflows/ci.yml"><img src="https://github.com/Onmaynec/packdelta/actions/workflows/ci.yml/badge.svg" alt="Проверки CI"></a>
+  <a href="https://github.com/Onmaynec/packdelta/releases/latest"><img src="https://img.shields.io/github/v/release/Onmaynec/packdelta" alt="Последний релиз"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Onmaynec/packdelta" alt="Лицензия"></a>
 </p>
 
-Packdelta inspects the artifact that leaves your machine, not the source tree that produced it. Compare two releases, track down a size regression, and catch files that should never have been packaged.
+Packdelta проверяет готовую сборку, которую получит пользователь, а не исходный код. Сравнивайте версии, находите причины роста размера архива и обнаруживайте файлы, которые не должны попадать в релиз.
 
-It runs locally, reads without extraction, and has no runtime dependencies beyond Python.
+Утилита работает локально, не распаковывает архивы и не требует ничего, кроме Python.
 
 <p align="center">
-  <img src=".github/assets/demo.svg" alt="Packdelta comparing two release archives" width="840">
+  <img src=".github/assets/demo.svg" alt="Сравнение двух релизных архивов с помощью Packdelta" width="840">
 </p>
 
-## Install
+## Установка
 
-Download the portable `packdelta-0.1.0.pyz` from [Releases](https://github.com/Onmaynec/packdelta/releases) and run:
+Скачайте переносимый файл `packdelta-0.1.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
 
 ```sh
 python packdelta-0.1.0.pyz --help
 ```
 
-Or install the release wheel:
+Можно также установить готовый wheel-пакет:
 
 ```sh
 python -m pip install packdelta-0.1.0-py3-none-any.whl
 packdelta --version
 ```
 
-Python 3.10 or newer is required. On Windows, use `py -3` if `python` is not on PATH. To build from a local checkout, run `python -m pip install .`.
+Требуется Python 3.10 или новее. В Windows замените `python` на `py -3`, если Python не добавлен в PATH. Для установки из локальной копии репозитория выполните `python -m pip install .`.
 
-## Usage
+## Использование
 
-Inspect an archive:
+Просмотр содержимого архива:
 
 ```sh
 packdelta inspect dist/app.zip
 ```
 
-Compare an old release against a new one:
+Сравнение старой версии с новой:
 
 ```sh
 packdelta diff releases/app-v1.zip dist/app-v2.zip
 ```
 
-Package directories and archives use the same comparison model. To ignore a versioned wrapper directory, strip one path component from each archive:
+Архивы и каталоги обрабатываются одинаково. Чтобы исключить из сравнения внешний каталог, имя которого содержит номер версии, удалите первый компонент пути в каждом архиве:
 
 ```sh
 packdelta diff v1.tgz v2.tgz --strip-before 1 --strip-after 1
 ```
 
-Content changes are detected even if sizes match. The total expanded and packed size deltas are reported separately. Archive compression, timestamps and member order are not treated as content changes. Executable-bit changes are detected when both inputs expose that metadata.
+Изменения содержимого обнаруживаются даже при одинаковом размере файлов. Разница в суммарном размере файлов и размере самих архивов выводится отдельно. Степень сжатия, временные метки и порядок записей не считаются изменениями содержимого. Изменение права на выполнение определяется, если оба источника содержат соответствующие метаданные.
 
-## Check in CI
+## Проверки в CI
 
-By default, `check` flags a small set of suspicious filenames, including `.env`, `.npmrc`, private-key names and files inside `.git`. For other requirements, commit a policy to your project:
+По умолчанию команда `check` обнаруживает ряд подозрительных имён файлов, в том числе `.env`, `.npmrc`, имена закрытых ключей и содержимое `.git`. Для дополнительных требований добавьте в репозиторий файл политики:
 
 ```json
 {
@@ -76,15 +76,15 @@ By default, `check` flags a small set of suspicious filenames, including `.env`,
 packdelta check dist/app.zip --policy release-policy.json
 ```
 
-A failed check exits with code 1. Add `--baseline old.zip` and set `max_growth_bytes` in the policy to enforce a size growth budget relative to the previous artifact.
+При нарушении политики команда завершается с кодом 1. Укажите `--baseline old.zip` и параметр `max_growth_bytes` в политике, чтобы ограничить рост размера относительно предыдущей сборки.
 
-For an npm package, run `npm pack` first and pass the generated `.tgz` to Packdelta. Use `--strip-components 1` on an archive with a `package/` wrapper if your policy matches package-relative paths.
+Для npm-пакетов сначала выполните `npm pack` и передайте полученный архив `.tgz` в Packdelta. Если правила содержат пути относительно корня пакета, используйте `--strip-components 1` для удаления внешнего каталога `package/`.
 
-See [policy reference](docs/policy.md) for all fields, pattern syntax and examples.
+Все параметры, синтаксис шаблонов и примеры приведены в [справочнике политик](docs/policy.md).
 
-## Reports
+## Отчёты
 
-All commands accept `--format text|json|markdown|html`.
+Все команды поддерживают `--format text|json|markdown|html`.
 
 ```sh
 packdelta diff old.zip new.zip --format html > report.html
@@ -92,36 +92,36 @@ packdelta check dist/app.zip --format markdown >> "$GITHUB_STEP_SUMMARY"
 packdelta inspect dist/app.zip --format json > inventory.json
 ```
 
-The text, Markdown and HTML reports show up to 50 rows by default. Use `--limit 200` for more. JSON always includes the complete result and carries a `schema_version` field. It includes no file contents.
+Текстовые, Markdown- и HTML-отчёты по умолчанию содержат до 50 строк. Используйте `--limit 200`, чтобы увеличить число строк. JSON всегда содержит полный результат и поле `schema_version`. Содержимое файлов в отчёты не включается.
 
-## Supported inputs
+## Поддерживаемые форматы
 
-| Format | Extensions |
+| Формат | Расширения |
 | --- | --- |
-| Directory | Any local directory |
+| Каталог | Любой локальный каталог |
 | ZIP | .zip, .whl, .jar, .war, .apk, .aab, .pyz |
 | TAR | .tar, .tar.gz, .tgz, .tar.bz2, .tbz2, .tar.xz, .txz |
 
-Packdelta treats these as file containers. It does not parse package-specific manifests, native binaries, or nested archives.
+Packdelta рассматривает их как контейнеры файлов. Утилита не анализирует специфичные для пакетов манифесты, нативные исполняемые файлы и вложенные архивы.
 
-## Exit codes
+## Коды завершения
 
-| Code | Meaning |
+| Код | Значение |
 | --- | --- |
-| 0 | Scan completed; check passed |
-| 1 | Policy violation, or differences with `diff --fail-on-change` |
-| 2 | Invalid usage, unreadable input, invalid archive, or scan limit exceeded |
-| 130 | Interrupted |
+| 0 | Сканирование завершено, проверка пройдена |
+| 1 | Нарушение политики или наличие различий при `diff --fail-on-change` |
+| 2 | Ошибка использования, недоступный источник, некорректный архив или превышение лимита сканирования |
+| 130 | Выполнение прервано |
 
-## Limits and safety
+## Ограничения и безопасность
 
-The default scan limits are 100,000 entries, 512 MiB per file, 2 GiB expanded total and 2 GiB archive size. Change them with `--max-entries`, `--max-member-bytes`, `--max-total-bytes` or `--max-input-bytes`. TAR metadata also has separate bounds. All sizes are in bytes.
+Лимиты сканирования по умолчанию: 100 000 записей, 512 МиБ на файл, 2 ГиБ общего размера файлов и 2 ГиБ размера архива. Изменить их можно через `--max-entries`, `--max-member-bytes`, `--max-total-bytes` или `--max-input-bytes`. Для метаданных TAR действуют отдельные ограничения. Размеры в параметрах задаются в байтах.
 
-Directory entries are used for path validation but don't count toward displayed file totals. Links, sparse TAR members, special files, unsafe and conflicting paths are rejected. Duplicate and case-insensitive path conflicts are rejected for portability even on case-sensitive filesystems. Directory scans include hidden files and do not respect .gitignore.
+Записи каталогов участвуют в проверке путей, но не включаются в итоговое число файлов. Ссылки, разрежённые записи TAR, специальные файлы, некорректные и конфликтующие пути отклоняются. Дублирующиеся пути и конфликты без учёта регистра запрещены даже на файловых системах, где регистр учитывается. При сканировании каталогов учитываются скрытые файлы, а правила `.gitignore` не применяются.
 
-Size means logical file bytes, not allocated filesystem blocks or compressed bytes per member. No extraction or execution occurs. Filename checks are not a secret scanner; archives can still contain credentials under unexpected names. Scan your own build artifacts rather than treating this as a sandbox for untrusted archives.
+Размер означает логический объём файлов, а не занятое место на диске или сжатый объём отдельных записей. Файлы не извлекаются и не запускаются. Проверка имён не заменяет поиск секретов по содержимому: учётные данные могут находиться под произвольными именами. Проверяйте собственные или доверенные сборки, не используя утилиту в качестве изолированной среды для недоверенных архивов.
 
-## Development
+## Разработка
 
 ```sh
 python -m pip install -e .
@@ -130,6 +130,6 @@ python examples/make_demo.py
 packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1
 ```
 
-See [contributing](CONTRIBUTING.md), [security](SECURITY.md), [changelog](CHANGELOG.md) and the [roadmap](docs/roadmap.md).
+Дополнительные материалы: [участие в разработке](CONTRIBUTING.md), [безопасность](SECURITY.md), [история изменений](CHANGELOG.md), [дорожная карта](docs/roadmap.md).
 
-MIT licensed.
+Проект распространяется по лицензии MIT.

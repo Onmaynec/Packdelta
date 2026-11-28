@@ -1,18 +1,18 @@
-name: Feature request
-description: Suggest a new workflow or improvement
-title: "[Feature] "
+name: Предложение по улучшению
+description: Предложить новый сценарий использования или доработку
+title: "[Улучшение] "
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: What problem are you trying to solve?
+      label: Какую задачу требуется решить?
     validations:
       required: true
   - type: textarea
     id: proposed
     attributes:
-      label: Proposed behavior
-      description: Include a sample command or expected output if possible.
+      label: Предлагаемое поведение
+      description: По возможности приведите пример команды или ожидаемого результата.
     validations:
       required: true

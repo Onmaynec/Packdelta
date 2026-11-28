@@ -1,13 +1,13 @@
-# Contributing
+# Участие в разработке
 
-A useful bug report includes the Packdelta version, OS, command, expected output and a minimal artifact that reproduces the problem. Never attach real credentials or proprietary packages.
+При сообщении об ошибке укажите версию Packdelta, операционную систему, команду, ожидаемый результат и минимальный пример архива, воспроизводящего проблему. Не прикладывайте настоящие учётные данные или закрытые сборки.
 
-## Development
+## Подготовка окружения
 
     python -m venv .venv
     python -m pip install -e .
     python -m unittest discover -s tests -v
 
-Use the Python standard library unless a dependency solves a problem that cannot reasonably be handled otherwise. Keep the CLI and JSON schema backwards compatible within a release series. Cover changes to path normalization, format parsing, and failure behavior with tests.
+Используйте стандартную библиотеку Python, если задачу можно решить без сторонней зависимости. Сохраняйте обратную совместимость CLI и схемы JSON в пределах серии версий. Изменения нормализации путей, обработки форматов и поведения при ошибках должны быть покрыты тестами.
 
-Open an issue before making broad CLI or policy-schema changes. Small fixes, tests and documentation corrections are welcome as pull requests.
+Перед крупными изменениями CLI или схемы политики создайте задачу для обсуждения. Небольшие исправления, дополнительные тесты и улучшения документации можно предложить через Pull Request.

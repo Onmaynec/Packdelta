@@ -1,9 +1,9 @@
-# Changelog
+# История изменений
 
 ## 0.1.0
 
-- Add archive and directory inventory with SHA-256 fingerprints.
-- Add file-level comparison and expanded-size deltas.
-- Add JSON policy checks and sensitive-path detection.
-- Add text, JSON, Markdown and standalone HTML output.
-- Add portable zipapp, wheel and release checksums.
+- Анализ архивов и каталогов с вычислением SHA-256 для каждого файла.
+- Сравнение состава сборок и изменение суммарного размера файлов.
+- Проверка политики в JSON и обнаружение подозрительных имён файлов.
+- Текстовые, JSON-, Markdown- и автономные HTML-отчёты.
+- Переносимый zipapp, wheel-пакет и контрольные суммы релиза.

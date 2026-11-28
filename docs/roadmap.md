@@ -1,19 +1,19 @@
-# Roadmap
+# Дорожная карта
 
-The priorities below are proposed, not committed dates.
+Ниже указаны приоритеты разработки без привязки к гарантированным датам выпуска.
 
-## Next: 0.2
+## Следующая версия: 0.2
 
-- Path filters for inventory and diff reports.
-- Compare policies and reports against saved inventory files.
-- Improve large-archive diagnostics and benchmarks.
-- Reusable GitHub Action with a job-summary output.
+- Фильтрация путей в отчётах о содержимом и сравнении сборок.
+- Сравнение с ранее сохранёнными списками файлов.
+- Улучшение диагностики больших архивов и измерение производительности.
+- Переиспользуемый GitHub Action с выводом результатов проверки.
 
-## Later
+## Дальнейшее развитие
 
-- Package-specific metadata checks for npm and Python wheels.
-- Optional registry baselines with explicit network access.
-- Additional archive formats, if demand justifies them.
-- More compact output for large sets of changed files.
+- Проверка метаданных npm-пакетов и Python wheel.
+- Сравнение с версиями из реестров пакетов при явном разрешении сетевого доступа.
+- Дополнительные форматы архивов по мере появления спроса.
+- Более компактный вывод при большом количестве изменений.
 
-The 1.0 milestone is a stable CLI and versioned JSON schema backed by format fixtures and repeatable release tests. Feedback from real release workflows will determine its scope.
+К версии 1.0 планируется стабилизировать CLI и версионируемую схему JSON, подготовить набор тестовых архивов и воспроизводимые проверки релизов. Точный объём работ определяется обратной связью по реальным сценариям использования.
