@@ -21,7 +21,7 @@ def download(url, maximum):
 
 def fetch_app(version, fetch=download):
     if len(version) > 64 or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise ValueError("ожидается версия вида v0.2.0")
+        raise ValueError("ожидается версия вида v0.2.1")
     base = f"{RELEASES}/{version}"
     name = f"packdelta-{version[1:]}.pyz"
     sums = fetch(f"{base}/SHA256SUMS.txt", 64 * 1024).decode("ascii")
@@ -42,7 +42,7 @@ def run_check(env, fetch=download):
     artifact = env.get("PACKDELTA_ARTIFACT", "")
     if not artifact:
         raise ValueError("не указан путь к сборке")
-    version = env.get("PACKDELTA_VERSION", "v0.2.0")
+    version = env.get("PACKDELTA_VERSION", "v0.2.1")
     with TemporaryDirectory(prefix="packdelta-") as temp:
         app = Path(temp) / "packdelta.pyz"
         app.write_bytes(fetch_app(version, fetch))
@@ -66,6 +66,11 @@ def append(path, content):
 
 
 def main(env=None, fetch=download):
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
     env = os.environ if env is None else env
     try:
         result = run_check(env, fetch)

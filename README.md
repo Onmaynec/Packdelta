@@ -22,16 +22,16 @@ Packdelta проверяет готовую сборку, которую пол�
 
 ## Установка
 
-Скачайте переносимый файл `packdelta-0.2.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
+Скачайте переносимый файл `packdelta-0.2.1.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
 
 ```sh
-python packdelta-0.2.0.pyz --help
+python packdelta-0.2.1.pyz --help
 ```
 
 Можно также установить готовый wheel-пакет:
 
 ```sh
-python -m pip install packdelta-0.2.0-py3-none-any.whl
+python -m pip install packdelta-0.2.1-py3-none-any.whl
 packdelta --version
 ```
 
@@ -107,7 +107,7 @@ packdelta check dist/app.zip --policy release-policy.json
 Добавьте шаг после сборки артефакта:
 
 ```yaml
-- uses: Onmaynec/packdelta@v0.2.0
+- uses: Onmaynec/packdelta@v0.2.1
   with:
     artifact: dist/app.zip
     policy: release-policy.json

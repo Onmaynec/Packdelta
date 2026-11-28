@@ -1,7 +1,6 @@
 import hashlib
 import io
 import json
-import os
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -128,16 +127,26 @@ class ReleaseFeatures(unittest.TestCase):
 
 
 class ActionTests(unittest.TestCase):
+    def test_action_reports_errors_with_legacy_console_encoding(self):
+        out, err = io.BytesIO(), io.BytesIO()
+        with io.TextIOWrapper(out, encoding="cp1252") as stdout, io.TextIOWrapper(err, encoding="cp1252") as stderr:
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                self.assertEqual(action_main({}), 2)
+            stdout.flush()
+            stderr.flush()
+            self.assertIn("кодом 2", out.getvalue().decode("utf-8"))
+            self.assertIn("не указан путь", err.getvalue().decode("utf-8"))
+
     def test_checksum_and_version(self):
         data = b"app"
         digest = hashlib.sha256(data).hexdigest()
         def fetch(url, maximum):
-            return f"{digest}  packdelta-0.2.0.pyz\n".encode() if url.endswith(".txt") else data
-        self.assertEqual(fetch_app("v0.2.0", fetch), data)
+            return f"{digest}  packdelta-0.2.1.pyz\n".encode() if url.endswith(".txt") else data
+        self.assertEqual(fetch_app("v0.2.1", fetch), data)
         with self.assertRaises(ValueError):
-            fetch_app("../v0.2.0", lambda *args: self.fail("unexpected request"))
+            fetch_app("../v0.2.1", lambda *args: self.fail("unexpected request"))
         with self.assertRaises(ValueError):
-            fetch_app("v0.2.0", lambda url, limit: b"0" * 64 + b"  packdelta-0.2.0.pyz\n")
+            fetch_app("v0.2.1", lambda url, limit: b"0" * 64 + b"  packdelta-0.2.1.pyz\n")
 
     def test_action_runs_real_zipapp(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -151,7 +160,7 @@ class ActionTests(unittest.TestCase):
             data = app.read_bytes()
             digest = hashlib.sha256(data).hexdigest()
             def fetch(url, maximum):
-                return f"{digest}  packdelta-0.2.0.pyz\n".encode() if url.endswith(".txt") else data
+                return f"{digest}  packdelta-0.2.1.pyz\n".encode() if url.endswith(".txt") else data
             artifact = root / "artifact.zip"
             with ZipFile(artifact, "w") as archive:
                 archive.writestr("README.md", "hello")

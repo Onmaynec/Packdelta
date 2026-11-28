@@ -14,7 +14,7 @@ jobs:
       - name: Собрать архив
         run: python scripts/build.py
       - name: Проверить архив
-        uses: Onmaynec/packdelta@v0.2.0
+        uses: Onmaynec/packdelta@v0.2.1
         with:
           artifact: dist/app.zip
           policy: release-policy.json

@@ -5,7 +5,7 @@
 ```yaml
 - name: Проверить релиз
   id: packdelta
-  uses: Onmaynec/packdelta@v0.2.0
+  uses: Onmaynec/packdelta@v0.2.1
   with:
     artifact: dist/app.zip
     policy: release-policy.json
@@ -19,7 +19,7 @@
 | `artifact` | обязательный | Архив или каталог новой сборки |
 | `policy` | пусто | JSON-файл политики |
 | `baseline` | пусто | Старый архив, каталог или полный список файлов |
-| `version` | `v0.2.0` | Версия zipapp из публичных релизов |
+| `version` | `v0.2.1` | Версия zipapp из публичных релизов |
 | `strip-components` | `0` | Удалить начальные компоненты пути новой сборки |
 | `strip-baseline` | `0` | Удалить компоненты пути базовой сборки; для JSON не применяется |
 
