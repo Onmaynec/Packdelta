@@ -21,7 +21,7 @@ def download(url, maximum):
 
 def fetch_app(version, fetch=download):
     if len(version) > 64 or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise ValueError("ожидается версия вида v0.4.0")
+        raise ValueError("ожидается версия вида v0.5.0")
     base = f"{RELEASES}/{version}"
     name = f"packdelta-{version[1:]}.pyz"
     sums = fetch(f"{base}/SHA256SUMS.txt", 64 * 1024).decode("ascii")
@@ -42,7 +42,10 @@ def run_check(env, fetch=download):
     artifact = env.get("PACKDELTA_ARTIFACT", "")
     if not artifact:
         raise ValueError("не указан путь к сборке")
-    version = env.get("PACKDELTA_VERSION", "v0.4.0")
+    version = env.get("PACKDELTA_VERSION", "v0.5.0")
+    inventory = env.get("PACKDELTA_INVENTORY_OUTPUT", "")
+    if inventory and any(c in inventory for c in ("\r", "\n")):
+        raise ValueError("недопустимый путь файла списка")
     with TemporaryDirectory(prefix="packdelta-") as temp:
         app = Path(temp) / "packdelta.pyz"
         app.write_bytes(fetch_app(version, fetch))
@@ -54,6 +57,8 @@ def run_check(env, fetch=download):
         for option, key in (("policy", "PACKDELTA_POLICY"), ("baseline", "PACKDELTA_BASELINE")):
             if env.get(key):
                 command.append(f"--{option}={env[key]}")
+        if inventory:
+            command.append("--save-inventory=" + inventory)
         command.extend(["--", artifact])
         return subprocess.run(command, capture_output=True, encoding="utf-8", errors="replace",
                               env={**os.environ, "PYTHONIOENCODING": "utf-8"})
@@ -86,6 +91,9 @@ def main(env=None, fetch=download):
     if code < 0:
         code = 2
     append(env.get("GITHUB_OUTPUT"), f"passed={str(code == 0).lower()}\nexit-code={code}\n")
+    inventory = env.get("PACKDELTA_INVENTORY_OUTPUT", "")
+    if code == 0 and inventory:
+        append(env.get("GITHUB_OUTPUT"), f"inventory={inventory}\n")
     print("Проверка пройдена." if code == 0 else f"Проверка завершилась с кодом {code}.")
     return code
 

@@ -119,3 +119,42 @@ def read_input(source, *, limits=Limits(), strip=0, progress=None):
             progress(len(inventory.files), inventory.bytes, finished=True)
         return inventory
     return scan(path, limits=limits, strip=strip, progress=progress)
+
+
+def save_inventory(inventory, destination, *, source, limits=Limits()):
+    import tempfile
+    import unicodedata
+
+    target = Path(destination)
+    if target.suffix.lower() != ".json" or any(unicodedata.category(c).startswith("C") for c in str(target)):
+        raise PackError("inventory output must be a .json path without control characters")
+    source = Path(source)
+    try:
+        if source.is_dir() and target.resolve().is_relative_to(source.resolve()):
+            raise PackError("inventory output must be outside the scanned directory")
+        if target.exists() or target.is_symlink():
+            raise PackError("inventory output already exists; choose a new path")
+        maximum = min(MAX_JSON_BYTES, limits.archive_bytes)
+        temp = None
+        try:
+            with tempfile.NamedTemporaryFile(prefix=".packdelta-", suffix=".tmp", dir=target.parent,
+                                             mode="wb", delete=False) as stream:
+                temp = Path(stream.name)
+                encoder = json.JSONEncoder(indent=2, ensure_ascii=True)
+                report = {"schema_version": 1, "command": "inspect", "artifact": inventory.data()}
+                written = 0
+                for part in encoder.iterencode(report):
+                    raw = part.encode("ascii")
+                    written += len(raw)
+                    if written + 1 > maximum:
+                        raise PackError("inventory JSON byte limit exceeded")
+                    stream.write(raw)
+                stream.write(b"\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.link(temp, target)
+        finally:
+            if temp is not None:
+                temp.unlink(missing_ok=True)
+    except (OSError, RuntimeError) as exc:
+        raise PackError(f"unable to save inventory: {exc}") from exc

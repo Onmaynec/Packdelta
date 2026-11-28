@@ -18,7 +18,7 @@ TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz
 
 
 class Collector:
-    def __init__(self, limits, strip, capture=None, progress=None):
+    def __init__(self, limits, strip, capture=None, progress=None, extra_algorithms=None):
         self.limits = limits
         self.strip = strip
         self.count = 0
@@ -28,6 +28,8 @@ class Collector:
         self.files = []
         self.capture = capture
         self.progress = progress
+        self.extra_algorithms = extra_algorithms or {}
+        self.extra_digests = {}
 
     def member(self, raw, directory, size=0, stream=None, executable=None):
         self.count += 1
@@ -50,12 +52,16 @@ class Collector:
             raise PackError(f"expanded byte limit exceeded ({self.limits.total_bytes} bytes) at {path!r}")
         captured = self.capture.reserve(path, size) if self.capture else None
         digest = hashlib.sha256()
+        algorithm = self.extra_algorithms.get(path)
+        extra = hashlib.new(algorithm) if algorithm else None
         remaining = size
         while remaining:
             chunk = stream.read(min(CHUNK, remaining))
             if not chunk:
                 raise PackError(f"incomplete file: {path!r}")
             digest.update(chunk)
+            if extra is not None:
+                extra.update(chunk)
             if captured is not None:
                 captured.extend(chunk)
             remaining -= len(chunk)
@@ -64,6 +70,8 @@ class Collector:
         if stream.read(1):
             raise PackError(f"file size changed or exceeds declaration: {path!r}")
         self.total += size
+        if extra is not None:
+            self.extra_digests[path] = extra.digest()
         self.files.append(Entry(name, size, digest.hexdigest(), executable))
         if self.progress:
             self.notify(self.total)
@@ -125,27 +133,30 @@ def directory_inventory(root, collector):
 
 def zip_inventory(path, collector):
     with zipfile.ZipFile(path) as archive:
-        if len(archive.infolist()) > collector.limits.entries:
-            raise PackError("entry limit exceeded")
-        for item in archive.infolist():
-            raw = item.orig_filename
-            mode = item.external_attr >> 16 if item.create_system == 3 else 0
-            kind = stat.S_IFMT(mode)
-            if kind not in (0, stat.S_IFREG, stat.S_IFDIR):
-                raise PackError(f"unsupported member type: {raw!r}")
-            if item.is_dir():
-                if kind == stat.S_IFREG:
-                    raise PackError(f"invalid directory metadata: {raw!r}")
-                collector.member(raw, True)
-                continue
-            if kind == stat.S_IFDIR:
-                raise PackError(f"invalid directory metadata: {raw!r}")
-            if item.flag_bits & 1:
-                raise PackError(f"encrypted member is unsupported: {raw!r}")
-            executable = bool(mode & 0o111) if mode else None
-            with archive.open(item) as stream:
-                collector.member(raw, False, item.file_size, stream, executable)
+        collect_zip(archive, collector)
 
+
+def collect_zip(archive, collector):
+    if len(archive.infolist()) > collector.limits.entries:
+        raise PackError("entry limit exceeded")
+    for item in archive.infolist():
+        raw = item.orig_filename
+        mode = item.external_attr >> 16 if item.create_system == 3 else 0
+        kind = stat.S_IFMT(mode)
+        if kind not in (0, stat.S_IFREG, stat.S_IFDIR):
+            raise PackError(f"unsupported member type: {raw!r}")
+        if item.is_dir():
+            if kind == stat.S_IFREG:
+                raise PackError(f"invalid directory metadata: {raw!r}")
+            collector.member(raw, True)
+            continue
+        if kind == stat.S_IFDIR:
+            raise PackError(f"invalid directory metadata: {raw!r}")
+        if item.flag_bits & 1:
+            raise PackError(f"encrypted member is unsupported: {raw!r}")
+        executable = bool(mode & 0o111) if mode else None
+        with archive.open(item) as stream:
+            collector.member(raw, False, item.file_size, stream, executable)
 
 class TarReader:
     def __init__(self, stream, maximum):

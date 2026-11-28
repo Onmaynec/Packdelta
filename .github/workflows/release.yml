@@ -60,6 +60,7 @@ jobs:
           packdelta check *.whl
           python *.pyz metadata *.whl --format json
           python *.pyz metadata-diff *.whl *.whl --fail-on-change --format json
+          python *.pyz verify-wheel *.whl --format json
           packdelta check *.pyz
       - uses: actions/upload-artifact@v4
         with:
@@ -129,14 +130,19 @@ jobs:
         uses: ./
         with:
           artifact: sample
+          inventory-output: sample-inventory.json
       - name: Проверить результат
         shell: bash
         env:
           PASSED: ${{ steps.check.outputs.passed }}
           EXIT_CODE: ${{ steps.check.outputs.exit-code }}
+          INVENTORY: ${{ steps.check.outputs.inventory }}
         run: |
           test "$PASSED" = true
           test "$EXIT_CODE" = 0
+          test "$INVENTORY" = sample-inventory.json
+          test -s "$INVENTORY"
+          python -c "import json; assert json.load(open('sample-inventory.json'))['artifact']['file_count'] == 1"
       - name: Проверить отклонение сборки политикой
         id: reject
         uses: ./
@@ -144,6 +150,7 @@ jobs:
         with:
           artifact: sample
           policy: strict-policy.json
+          inventory-output: rejected-inventory.json
       - name: Проверить код отказа
         shell: bash
         env:
@@ -154,3 +161,4 @@ jobs:
           test "$OUTCOME" = failure
           test "$PASSED" = false
           test "$EXIT_CODE" = 1
+          test ! -e rejected-inventory.json

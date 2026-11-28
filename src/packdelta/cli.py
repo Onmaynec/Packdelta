@@ -12,7 +12,7 @@ from .policy import Policy, check
 from .progress import Progress
 from .render import render
 from .selection import Selection, summary
-from .snapshot import read_input
+from .snapshot import load_inventory, read_input, save_inventory
 
 
 def positive(value):
@@ -75,6 +75,7 @@ def parser():
     verify.add_argument("artifact")
     verify.add_argument("--policy", type=Path)
     verify.add_argument("--baseline", help="archive, directory or saved inspect JSON")
+    verify.add_argument("--save-inventory", type=Path, metavar="PATH", help="save a complete inventory after a successful check")
     verify.add_argument("--strip-components", type=non_negative, default=0)
     verify.add_argument("--strip-baseline", type=non_negative, default=0)
     common(verify)
@@ -88,6 +89,18 @@ def parser():
     metadiff.add_argument("--kind", choices=("auto", "npm", "wheel"), default="auto")
     metadiff.add_argument("--fail-on-change", action="store_true")
     common(metadiff)
+    wheel = commands.add_parser("verify-wheel", help="verify wheel files against RECORD")
+    wheel.add_argument("artifact")
+    common(wheel)
+    duplicate = commands.add_parser("duplicates", help="find files with matching sizes and SHA-256")
+    duplicate.add_argument("artifact")
+    duplicate.add_argument("--strip-components", type=non_negative, default=0)
+    duplicate.add_argument("--fail-on-duplicates", action="store_true")
+    common(duplicate)
+    filters(duplicate)
+    validate = commands.add_parser("validate-inventory", help="validate a complete saved inventory")
+    validate.add_argument("inventory")
+    common(validate)
     return root
 
 
@@ -96,6 +109,32 @@ def execute(args):
     def progress(label):
         return Progress(label) if args.progress else None
 
+    if args.command == "verify-wheel":
+        from .wheel_record import verify_wheel
+
+        inventory, findings, row_count, verified = verify_wheel(args.artifact, limits=limits, progress=progress("artifact"))
+        return {
+            "schema_version": 1, "command": "verify-wheel", "artifact": summary(inventory),
+            "passed": not findings, "record_rows": row_count, "verified_files": verified,
+            "finding_counts": dict(sorted(Counter(finding.rule for finding in findings).items())),
+            "findings": [finding.data() for finding in findings],
+        }, int(bool(findings))
+    if args.command == "duplicates":
+        from .duplicates import find_duplicates
+
+        selection = Selection.from_args(args)
+        full = read_input(args.artifact, limits=limits, strip=args.strip_components, progress=progress("artifact"))
+        current = selection.apply(full)
+        result = {"schema_version": 1, "command": "duplicates", "artifact": summary(current), **find_duplicates(current)}
+        if selection.active:
+            result["selection"] = selection.data(artifact=full)
+        return result, int(bool(result["group_count"] and args.fail_on_duplicates))
+    if args.command == "validate-inventory":
+        inventory = load_inventory(args.inventory, limits=limits)
+        tracker = progress("inventory")
+        if tracker:
+            tracker(len(inventory.files), inventory.bytes, finished=True)
+        return {"schema_version": 1, "command": "validate-inventory", "artifact": summary(inventory), "valid": True}, 0
     if args.command == "metadata":
         from .metadata import inspect_metadata
 
@@ -150,6 +189,8 @@ def execute(args):
     current = scan(args.artifact, limits=limits, strip=args.strip_components, progress=progress('artifact'))
     baseline = read_input(args.baseline, limits=limits, strip=args.strip_baseline, progress=progress('baseline')) if args.baseline else None
     findings = check(current, policy, baseline)
+    if not findings and args.save_inventory:
+        save_inventory(current, args.save_inventory, source=args.artifact, limits=limits)
     return {
         "schema_version": 1,
         "command": "check",

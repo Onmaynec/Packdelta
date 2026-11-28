@@ -47,6 +47,15 @@ def summary(data):
             expanded,
             f"{counts['added']} added · {counts['removed']} removed · {counts['modified']} modified · {counts['mode']} mode",
         )
+    if kind == "duplicates":
+        return (display(data["artifact"]["name"]), f"{data['group_count']:,} duplicate groups",
+                f"{data['duplicate_files']:,} redundant copies · {size(data['redundant_bytes'])} logical bytes")
+    if kind == "validate-inventory":
+        return (display(data["artifact"]["name"]), "VALID",
+                f"{data['artifact']['file_count']:,} files · {size(data['artifact']['expanded_bytes'])}")
+    if kind == "verify-wheel":
+        return (display(data["artifact"]["name"]), "PASS" if data["passed"] else "FAIL",
+                f"{data['verified_files']:,} verified files · {len(data['findings']):,} findings")
     if kind == "metadata-diff":
         before, after = data["before"], data["after"]
         counts = data["counts"]
@@ -124,6 +133,18 @@ def table_data(data, limit=None):
             for c in items
         ]
         return headers, rows, len(changes)
+    if command == "duplicates":
+        groups = data["groups"]
+        rows = []
+        for group in groups[:limit]:
+            paths = "; ".join(display(path) for path in group["paths"][:5])
+            if group["file_count"] > 5:
+                paths += f"; +{group['file_count'] - 5} more"
+            rows.append((str(group["file_count"]), size(group["size"]), size(group["redundant_bytes"]),
+                         group["sha256"][:12], paths))
+        return ("Copies", "File bytes", "Redundant", "SHA-256", "Paths"), rows, len(groups)
+    if command == "validate-inventory":
+        return (), [], 0
     if command == "metadata-diff":
         changes = data["changes"]
         rows = [(c["status"], display(c["section"]), display(c["name"]),
@@ -144,7 +165,9 @@ def report_note(data):
         notes.append("Summary only. Individual changes omitted.")
     elif data.get("detail") == "groups":
         notes.append(f"Grouped by directory (depth {data['group_depth']}). Only directories with changes are shown.")
-    if data["command"] == "check":
+    if data["command"] == "validate-inventory":
+        notes.append("Inventory structure is valid; contents are not authenticated.")
+    if data["command"] in ("check", "verify-wheel"):
         counts = data.get("finding_counts", {})
         if counts:
             notes.append("Findings by rule: " + "; ".join(f"{rule}: {count}" for rule, count in counts.items()) + ".")
@@ -159,7 +182,7 @@ def selection_note(data):
     if selection is None:
         return None
     full = selection["full"]
-    if data["command"] == "inspect":
+    if data["command"] in ("inspect", "duplicates"):
         total = full["artifact"]
         return f"Filtered report. Full artifact: {total['file_count']:,} files, {size(total['expanded_bytes'])}."
     before, after = full["before"], full["after"]
@@ -178,8 +201,11 @@ def text_report(data, limit):
         widths = [min(80, max(len(header), *(len(row[i]) for row in rows))) for i, header in enumerate(headers[:-1])]
         for row in [headers, *rows]:
             lines.append("  ".join([*(value.ljust(width) for value, width in zip(row[:-1], widths)), row[-1]]))
-    elif data.get("detail") != "summary":
-        lines.append("No entries." if data["command"] in ("inspect", "metadata") else "No changes." if data["command"] in ("diff", "metadata-diff") else "All checks passed.")
+    elif data.get("detail") != "summary" and data["command"] != "validate-inventory":
+        if data["command"] == "duplicates":
+            lines.append("No duplicate groups.")
+        else:
+            lines.append("No entries." if data["command"] in ("inspect", "metadata") else "No changes." if data["command"] in ("diff", "metadata-diff") else "All checks passed.")
     if total > len(rows):
         lines.append(f"\n{total - len(rows):,} more; increase --limit or use --format json.")
     return "\n".join(lines)
@@ -213,7 +239,7 @@ def html_report(data, limit):
     body = "".join(
         "<tr>" + "".join(f"<td>{esc(value)}</td>" for value in row) + "</tr>" for row in rows
     )
-    more = "Summary only" if data.get("detail") == "summary" else f"{len(rows):,} / {total:,} entries"
+    more = "Summary only" if data.get("detail") == "summary" or data["command"] == "validate-inventory" else f"{len(rows):,} / {total:,} entries"
     note = report_note(data)
     note_html = f'<p class="muted">{esc(note)}</p>' if note else ""
     table_html = f'<div class="scroll"><table><thead><tr>{headings}</tr></thead><tbody>{body}</tbody></table></div>' if headers else ""

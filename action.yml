@@ -13,9 +13,12 @@ inputs:
   baseline:
     description: Предыдущий архив, каталог или сохранённый список файлов
     required: false
+  inventory-output:
+    description: Путь нового JSON-списка после успешной проверки
+    required: false
   version:
     description: Версия Packdelta из раздела релизов
-    default: v0.4.0
+    default: v0.5.0
   strip-components:
     description: Число удаляемых начальных компонентов пути
     default: "0"
@@ -26,6 +29,9 @@ outputs:
   passed:
     description: true, если проверка пройдена
     value: ${{ steps.check.outputs.passed }}
+  inventory:
+    description: Путь сохранённого списка при успешной проверке
+    value: ${{ steps.check.outputs.inventory }}
   exit-code:
     description: Код завершения Packdelta
     value: ${{ steps.check.outputs.exit-code }}
@@ -43,6 +49,7 @@ runs:
         PACKDELTA_ARTIFACT: ${{ inputs.artifact }}
         PACKDELTA_POLICY: ${{ inputs.policy }}
         PACKDELTA_BASELINE: ${{ inputs.baseline }}
+        PACKDELTA_INVENTORY_OUTPUT: ${{ inputs.inventory-output }}
         PACKDELTA_VERSION: ${{ inputs.version }}
         PACKDELTA_STRIP: ${{ inputs.strip-components }}
         PACKDELTA_STRIP_BASELINE: ${{ inputs.strip-baseline }}

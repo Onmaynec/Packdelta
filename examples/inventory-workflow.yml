@@ -1,0 +1,43 @@
+name: Проверка релиза и сохранение списка
+
+on:
+  workflow_dispatch:
+    inputs:
+      baseline_run_id:
+        description: ID предыдущего успешного запуска (пусто для первого релиза)
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Собрать пакет
+        run: python scripts/build.py
+      - name: Скачать предыдущий список
+        if: inputs.baseline_run_id != ''
+        uses: actions/download-artifact@v4
+        with:
+          name: release-inventory
+          path: previous
+          run-id: ${{ inputs.baseline_run_id }}
+          github-token: ${{ github.token }}
+      - name: Проверить сборку
+        id: packdelta
+        uses: Onmaynec/packdelta@v0.5.0
+        with:
+          artifact: dist/app.zip
+          baseline: ${{ inputs.baseline_run_id != '' && 'previous/inventory.json' || '' }}
+          policy: ${{ inputs.baseline_run_id != '' && 'release-policy.json' || '' }}
+          inventory-output: inventory.json
+      - name: Сохранить список
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-inventory
+          path: ${{ steps.packdelta.outputs.inventory }}
+          if-no-files-found: error

@@ -141,12 +141,12 @@ class ActionTests(unittest.TestCase):
         data = b"app"
         digest = hashlib.sha256(data).hexdigest()
         def fetch(url, maximum):
-            return f"{digest}  packdelta-0.4.0.pyz\n".encode() if url.endswith(".txt") else data
-        self.assertEqual(fetch_app("v0.4.0", fetch), data)
+            return f"{digest}  packdelta-0.5.0.pyz\n".encode() if url.endswith(".txt") else data
+        self.assertEqual(fetch_app("v0.5.0", fetch), data)
         with self.assertRaises(ValueError):
-            fetch_app("../v0.4.0", lambda *args: self.fail("unexpected request"))
+            fetch_app("../v0.5.0", lambda *args: self.fail("unexpected request"))
         with self.assertRaises(ValueError):
-            fetch_app("v0.4.0", lambda url, limit: b"0" * 64 + b"  packdelta-0.4.0.pyz\n")
+            fetch_app("v0.5.0", lambda url, limit: b"0" * 64 + b"  packdelta-0.5.0.pyz\n")
 
     def test_action_runs_real_zipapp(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -160,7 +160,7 @@ class ActionTests(unittest.TestCase):
             data = app.read_bytes()
             digest = hashlib.sha256(data).hexdigest()
             def fetch(url, maximum):
-                return f"{digest}  packdelta-0.4.0.pyz\n".encode() if url.endswith(".txt") else data
+                return f"{digest}  packdelta-0.5.0.pyz\n".encode() if url.endswith(".txt") else data
             artifact = root / "artifact.zip"
             with ZipFile(artifact, "w") as archive:
                 archive.writestr("README.md", "hello")
@@ -178,6 +178,17 @@ class ActionTests(unittest.TestCase):
             self.assertTrue(output.read_text().endswith("passed=false\nexit-code=1\n"))
             self.assertIn("over by 4 bytes", summary.read_text(encoding="utf-8"))
             self.assertIn("2 policy findings", summary.read_text(encoding="utf-8"))
+            saved = root / "saved inventory.json"
+            env["PACKDELTA_INVENTORY_OUTPUT"] = str(saved)
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(action_main(env, fetch), 1)
+            self.assertFalse(saved.exists())
+            env.pop("PACKDELTA_POLICY")
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(action_main(env, fetch), 0)
+            self.assertTrue(saved.is_file())
+            self.assertEqual(json.loads(saved.read_text(encoding="utf-8"))["artifact"]["file_count"], 1)
+            self.assertTrue(output.read_text(encoding="utf-8").endswith(f"inventory={saved}\n"))
 
 
 if __name__ == "__main__":
