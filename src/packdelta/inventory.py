@@ -63,12 +63,24 @@ class Collector:
         )
 
 
+def same_file(before, after):
+    if not stat.S_ISREG(before.st_mode) or not stat.S_ISREG(after.st_mode):
+        return False
+    if getattr(after, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
+        return False
+    if before.st_size != after.st_size or before.st_mtime_ns != after.st_mtime_ns:
+        return False
+    if os.name != "nt" or (before.st_ino and after.st_ino and before.st_dev and after.st_dev):
+        return os.path.samestat(before, after)
+    return True
+
+
 def directory_inventory(root, collector):
     def walk(current, prefix=""):
         with os.scandir(current) as items:
             for item in items:
                 path = f"{prefix}{item.name}"
-                info = item.stat(follow_symlinks=False)
+                info = os.lstat(item.path)
                 if stat.S_ISLNK(info.st_mode) or (
                     getattr(info, "st_file_attributes", 0)
                     & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
@@ -82,11 +94,11 @@ def directory_inventory(root, collector):
                     flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
                     with os.fdopen(os.open(item.path, flags), "rb") as stream:
                         actual = os.fstat(stream.fileno())
-                        if not stat.S_ISREG(actual.st_mode) or not os.path.samestat(info, actual):
+                        if not same_file(info, actual):
                             raise PackError(f"file changed during scan: {path!r}")
                         executable = bool(info.st_mode & 0o111) if os.name != "nt" else None
                         collector.member(path, False, info.st_size, stream, executable)
-                        if os.fstat(stream.fileno()).st_mtime_ns != info.st_mtime_ns:
+                        if not same_file(actual, os.fstat(stream.fileno())) or not same_file(info, os.lstat(item.path)):
                             raise PackError(f"file changed during scan: {path!r}")
                 else:
                     raise PackError(f"unsupported file type: {path!r}")

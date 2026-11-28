@@ -107,9 +107,15 @@ class ArtifactTests(unittest.TestCase):
             scan(self.zip("a.zip", [("first/file", b"a"), ("second/file", b"b")]), strip=1)
 
     def test_invalid_paths(self):
-        for name in ("../oops", "/absolute", "C:/drive", "a/../../oops", "a\\oops", "a//b", "a/./b", "a\x1bname"):
+        for name in ("../oops", "/absolute", "C:/drive", "a/../../oops", "a//b", "a/./b", "a\x1bname"):
             with self.subTest(name=name), self.assertRaises(PackError):
                 scan(self.zip("bad.zip", [(name, b"x")]))
+
+    def test_raw_zip_backslash(self):
+        path = self.zip("bad.zip", [("a/oops", b"x")])
+        path.write_bytes(path.read_bytes().replace(b"a/oops", b"a\\oops"))
+        with self.assertRaises(PackError):
+            scan(path)
 
     def test_duplicate_and_case_conflict(self):
         for paths in [("same", "same"), ("A", "a"), ("a", "a/b"), ("A/x", "a/y"), ("e\u0301", "é")]:
