@@ -1,0 +1,221 @@
+import bz2
+import gzip
+import hashlib
+import lzma
+import os
+import stat
+import tarfile
+import zipfile
+import zlib
+from pathlib import Path
+
+from .model import Entry, Inventory, Limits, PackError
+from .paths import PathIndex, normalize, strip_path
+
+CHUNK = 1024 * 1024
+ZIP_SUFFIXES = (".zip", ".whl", ".jar", ".war", ".apk", ".aab", ".pyz")
+TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz")
+
+
+class Collector:
+    def __init__(self, limits, strip):
+        self.limits = limits
+        self.strip = strip
+        self.count = 0
+        self.total = 0
+        self.original = PathIndex()
+        self.index = PathIndex()
+        self.files = []
+
+    def member(self, raw, directory, size=0, stream=None, executable=None):
+        self.count += 1
+        if self.count > self.limits.entries:
+            raise PackError(f"entry limit exceeded ({self.limits.entries})")
+        path = normalize(raw, directory=directory)
+        if len(path) > 4096 or len(path.split("/")) > 100:
+            raise PackError("member path exceeds supported length or depth")
+        self.original.add(path, directory)
+        name = strip_path(path, self.strip, directory=directory)
+        if name is not None:
+            self.index.add(name, directory)
+        if directory:
+            return
+        if size < 0 or size > self.limits.file_bytes:
+            raise PackError(f"file byte limit exceeded: {path!r}")
+        if self.total + size > self.limits.total_bytes:
+            raise PackError("expanded byte limit exceeded")
+        digest = hashlib.sha256()
+        remaining = size
+        while remaining:
+            chunk = stream.read(min(CHUNK, remaining))
+            if not chunk:
+                raise PackError(f"incomplete file: {path!r}")
+            digest.update(chunk)
+            remaining -= len(chunk)
+        if stream.read(1):
+            raise PackError(f"file size changed or exceeds declaration: {path!r}")
+        self.total += size
+        self.files.append(Entry(name, size, digest.hexdigest(), executable))
+
+    def inventory(self, name, kind, archive_bytes=None):
+        return Inventory(
+            name, kind, archive_bytes, tuple(sorted(self.files, key=lambda item: item.path))
+        )
+
+
+def directory_inventory(root, collector):
+    def walk(current, prefix=""):
+        with os.scandir(current) as items:
+            for item in items:
+                path = f"{prefix}{item.name}"
+                info = item.stat(follow_symlinks=False)
+                if stat.S_ISLNK(info.st_mode) or (
+                    getattr(info, "st_file_attributes", 0)
+                    & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+                ):
+                    raise PackError(f"links are unsupported: {path!r}")
+                if stat.S_ISDIR(info.st_mode):
+                    collector.member(path, True)
+                    walk(item.path, path + "/")
+                elif stat.S_ISREG(info.st_mode):
+                    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+                    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+                    with os.fdopen(os.open(item.path, flags), "rb") as stream:
+                        actual = os.fstat(stream.fileno())
+                        if not stat.S_ISREG(actual.st_mode) or not os.path.samestat(info, actual):
+                            raise PackError(f"file changed during scan: {path!r}")
+                        executable = bool(info.st_mode & 0o111) if os.name != "nt" else None
+                        collector.member(path, False, info.st_size, stream, executable)
+                        if os.fstat(stream.fileno()).st_mtime_ns != info.st_mtime_ns:
+                            raise PackError(f"file changed during scan: {path!r}")
+                else:
+                    raise PackError(f"unsupported file type: {path!r}")
+
+    walk(root)
+
+
+def zip_inventory(path, collector):
+    with zipfile.ZipFile(path) as archive:
+        if len(archive.infolist()) > collector.limits.entries:
+            raise PackError("entry limit exceeded")
+        for item in archive.infolist():
+            raw = item.orig_filename
+            mode = item.external_attr >> 16 if item.create_system == 3 else 0
+            kind = stat.S_IFMT(mode)
+            if kind not in (0, stat.S_IFREG, stat.S_IFDIR):
+                raise PackError(f"unsupported member type: {raw!r}")
+            if item.is_dir():
+                if kind == stat.S_IFREG:
+                    raise PackError(f"invalid directory metadata: {raw!r}")
+                collector.member(raw, True)
+                continue
+            if kind == stat.S_IFDIR:
+                raise PackError(f"invalid directory metadata: {raw!r}")
+            if item.flag_bits & 1:
+                raise PackError(f"encrypted member is unsupported: {raw!r}")
+            executable = bool(mode & 0o111) if mode else None
+            with archive.open(item) as stream:
+                collector.member(raw, False, item.file_size, stream, executable)
+
+
+class TarReader:
+    def __init__(self, stream, maximum):
+        self.stream = stream
+        self.remaining = maximum
+
+    def read(self, size):
+        chunk = self.stream.read(min(size, self.remaining + 1))
+        self.remaining -= len(chunk)
+        if self.remaining < 0:
+            raise PackError("tar decoded stream limit exceeded")
+        return chunk
+
+
+class BoundedTarInfo(tarfile.TarInfo):
+    @classmethod
+    def fromtarfile(cls, archive):
+        try:
+            return super().fromtarfile(archive)
+        except (tarfile.InvalidHeaderError, tarfile.TruncatedHeaderError, tarfile.EmptyHeaderError) as exc:
+            raise PackError(f"invalid or incomplete tar header: {exc}") from exc
+
+    def _proc_member(self, archive):
+        if self.type == tarfile.GNUTYPE_SPARSE:
+            raise PackError("sparse tar members are unsupported")
+        if self.type in (tarfile.GNUTYPE_LONGNAME, tarfile.GNUTYPE_LONGLINK,
+                         tarfile.XHDTYPE, tarfile.XGLTYPE, tarfile.SOLARIS_XHDTYPE):
+            if self.size < 0 or self.size > 64 * 1024:
+                raise PackError("tar extended header exceeds 64 KiB")
+        return super()._proc_member(archive)
+
+    def _proc_gnusparse_00(self, *_args):
+        raise PackError("sparse tar members are unsupported")
+
+    def _proc_gnusparse_01(self, *_args):
+        raise PackError("sparse tar members are unsupported")
+
+    def _proc_gnusparse_10(self, *_args):
+        raise PackError("sparse tar members are unsupported")
+
+
+def tar_inventory(path, collector):
+    lower = path.name.lower()
+    opener = (
+        gzip.open if lower.endswith((".tar.gz", ".tgz")) else
+        bz2.open if lower.endswith((".tar.bz2", ".tbz2")) else
+        lzma.open if lower.endswith((".tar.xz", ".txz")) else open
+    )
+    maximum = collector.limits.total_bytes + collector.limits.entries * 1024 + 64 * 1024**2
+    with opener(path, "rb") as stream:
+        reader = TarReader(stream, maximum)
+        read_tar(reader, collector)
+
+
+def read_tar(reader, collector):
+    with tarfile.open(fileobj=reader, mode="r|", tarinfo=BoundedTarInfo) as archive:
+        for item in archive:
+            if item.isdir():
+                collector.member(item.name, True)
+            elif item.isfile() and not item.issparse():
+                with archive.extractfile(item) as stream:
+                    collector.member(item.name, False, item.size, stream, bool(item.mode & 0o111))
+            else:
+                raise PackError(f"unsupported member type: {item.name!r}")
+
+
+def scan(source, *, limits=Limits(), strip=0):
+    if strip < 0 or strip > 100:
+        raise PackError("strip-components must be between 0 and 100")
+    if any(value <= 0 for value in (limits.entries, limits.file_bytes, limits.total_bytes, limits.archive_bytes)):
+        raise PackError("scan limits must be positive")
+    path = Path(source)
+    collector = Collector(limits, strip)
+    try:
+        info = path.lstat()
+        if path.is_symlink() or (
+            getattr(info, "st_file_attributes", 0)
+            & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+        ):
+            raise PackError("input must not be a link")
+        if stat.S_ISDIR(info.st_mode):
+            directory_inventory(path, collector)
+            return collector.inventory(path.resolve().name or ".", "directory")
+        if not stat.S_ISREG(info.st_mode):
+            raise PackError("input must be a directory or regular archive file")
+        size = info.st_size
+        if size > limits.archive_bytes:
+            raise PackError("archive byte limit exceeded")
+        lower = path.name.lower()
+        if lower.endswith(ZIP_SUFFIXES):
+            zip_inventory(path, collector)
+            kind = "zip"
+        elif lower.endswith(TAR_SUFFIXES):
+            tar_inventory(path, collector)
+            kind = "tar"
+        else:
+            raise PackError("unsupported archive extension")
+        return collector.inventory(path.name, kind, size)
+    except PackError:
+        raise
+    except (OSError, EOFError, ValueError, RuntimeError, OverflowError, zlib.error, lzma.LZMAError, zipfile.BadZipFile, tarfile.TarError) as exc:
+        raise PackError(f"unable to inspect {path.name!r}: {exc}") from exc

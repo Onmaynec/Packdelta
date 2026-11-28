@@ -1,0 +1,67 @@
+from dataclasses import asdict, dataclass
+
+
+class PackError(Exception):
+    pass
+
+
+@dataclass(frozen=True)
+class Limits:
+    entries: int = 100_000
+    file_bytes: int = 512 * 1024**2
+    total_bytes: int = 2 * 1024**3
+    archive_bytes: int = 2 * 1024**3
+
+
+@dataclass(frozen=True)
+class Entry:
+    path: str
+    size: int
+    sha256: str
+    executable: bool | None
+
+
+@dataclass(frozen=True)
+class Inventory:
+    name: str
+    format: str
+    archive_bytes: int | None
+    files: tuple[Entry, ...]
+
+    @property
+    def bytes(self):
+        return sum(entry.size for entry in self.files)
+
+    def data(self):
+        return {
+            "name": self.name,
+            "format": self.format,
+            "archive_bytes": self.archive_bytes,
+            "expanded_bytes": self.bytes,
+            "file_count": len(self.files),
+            "files": [asdict(entry) for entry in self.files],
+        }
+
+
+@dataclass(frozen=True)
+class Change:
+    path: str
+    status: str
+    before: Entry | None
+    after: Entry | None
+
+    @property
+    def delta(self):
+        return (self.after.size if self.after else 0) - (
+            self.before.size if self.before else 0
+        )
+
+    def data(self):
+        return {**asdict(self), "delta_bytes": self.delta}
+
+
+@dataclass(frozen=True)
+class Finding:
+    rule: str
+    path: str | None
+    message: str

@@ -1,0 +1,64 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Validate tag
+        run: |
+          python - <<'PY'
+          import os, sys, tomllib
+          sys.path.insert(0, "src")
+          from packdelta import __version__
+          with open("pyproject.toml", "rb") as file:
+              metadata = tomllib.load(file)
+          assert os.environ["GITHUB_REF_NAME"] == "v" + __version__
+          assert metadata["project"]["version"] == __version__
+          PY
+      - run: python -m pip install "setuptools>=77" wheel
+      - run: python -m pip install --no-build-isolation .
+      - run: python -m unittest discover -s tests -v
+      - run: python scripts/build_release.py
+      - name: Verify release artifacts
+        run: |
+          cd dist
+          sha256sum --check SHA256SUMS.txt
+          python *.pyz --version
+          packdelta check *.whl
+          packdelta check *.pyz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-assets
+          path: |
+            dist/*.pyz
+            dist/*.whl
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release-assets
+          path: release
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* --verify-tag --title "$GITHUB_REF_NAME" --notes-file "docs/releases/$GITHUB_REF_NAME.md"
