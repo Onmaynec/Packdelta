@@ -103,3 +103,34 @@ jobs:
             test "$(git rev-parse "FETCH_HEAD^{commit}")" = "$GITHUB_SHA"
           fi
           gh release create "$RELEASE_TAG" release/* --verify-tag --title "$RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md"
+  smoke:
+    name: Проверка опубликованного Action
+    needs: publish
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Подготовить сборку
+        shell: bash
+        run: |
+          mkdir -p sample
+          printf 'Packdelta\n' > sample/README.md
+      - name: Проверить через опубликованный zipapp
+        id: check
+        uses: ./
+        with:
+          artifact: sample
+      - name: Проверить результат
+        shell: bash
+        env:
+          PASSED: ${{ steps.check.outputs.passed }}
+          EXIT_CODE: ${{ steps.check.outputs.exit-code }}
+        run: |
+          test "$PASSED" = true
+          test "$EXIT_CODE" = 0

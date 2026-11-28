@@ -1,0 +1,50 @@
+name: Packdelta
+description: Проверка содержимого релизной сборки и ограничений размера.
+branding:
+  icon: package
+  color: gray-dark
+inputs:
+  artifact:
+    description: Путь к архиву или каталогу
+    required: true
+  policy:
+    description: Путь к JSON-файлу политики
+    required: false
+  baseline:
+    description: Предыдущий архив, каталог или сохранённый список файлов
+    required: false
+  version:
+    description: Версия Packdelta из раздела релизов
+    default: v0.2.0
+  strip-components:
+    description: Число удаляемых начальных компонентов пути
+    default: "0"
+  strip-baseline:
+    description: Число удаляемых компонентов пути базовой сборки
+    default: "0"
+outputs:
+  passed:
+    description: true, если проверка пройдена
+    value: ${{ steps.check.outputs.passed }}
+  exit-code:
+    description: Код завершения Packdelta
+    value: ${{ steps.check.outputs.exit-code }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Проверить сборку
+      id: check
+      shell: python
+      env:
+        PACKDELTA_ARTIFACT: ${{ inputs.artifact }}
+        PACKDELTA_POLICY: ${{ inputs.policy }}
+        PACKDELTA_BASELINE: ${{ inputs.baseline }}
+        PACKDELTA_VERSION: ${{ inputs.version }}
+        PACKDELTA_STRIP: ${{ inputs.strip-components }}
+        PACKDELTA_STRIP_BASELINE: ${{ inputs.strip-baseline }}
+      run: |
+        import os, runpy
+        runpy.run_path(os.path.join(os.environ["GITHUB_ACTION_PATH"], "scripts", "action_check.py"), run_name="__main__")
