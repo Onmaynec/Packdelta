@@ -109,10 +109,13 @@ def load_inventory(source, *, limits=Limits()):
     return Inventory(name, kind, packed, tuple(sorted(entries, key=lambda item: item.path)))
 
 
-def read_input(source, *, limits=Limits(), strip=0):
+def read_input(source, *, limits=Limits(), strip=0, progress=None):
     path = Path(source)
     if path.suffix.lower() == ".json" and not path.is_dir():
         if strip:
             raise PackError("cannot strip components from a saved inventory; paths are already normalized")
-        return load_inventory(path, limits=limits)
-    return scan(path, limits=limits, strip=strip)
+        inventory = load_inventory(path, limits=limits)
+        if progress:
+            progress(len(inventory.files), inventory.bytes, finished=True)
+        return inventory
+    return scan(path, limits=limits, strip=strip, progress=progress)

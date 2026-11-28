@@ -15,7 +15,7 @@ inputs:
     required: false
   version:
     description: Версия Packdelta из раздела релизов
-    default: v0.2.1
+    default: v0.3.0
   strip-components:
     description: Число удаляемых начальных компонентов пути
     default: "0"

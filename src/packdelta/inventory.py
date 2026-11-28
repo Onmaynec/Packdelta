@@ -18,32 +18,37 @@ TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz
 
 
 class Collector:
-    def __init__(self, limits, strip):
+    def __init__(self, limits, strip, capture=None, progress=None):
         self.limits = limits
         self.strip = strip
         self.count = 0
         self.total = 0
         self.original = PathIndex()
-        self.index = PathIndex()
+        self.index = PathIndex() if strip else self.original
         self.files = []
+        self.capture = capture
+        self.progress = progress
 
     def member(self, raw, directory, size=0, stream=None, executable=None):
         self.count += 1
         if self.count > self.limits.entries:
-            raise PackError(f"entry limit exceeded ({self.limits.entries})")
+            raise PackError(f"entry limit exceeded ({self.limits.entries}) at {raw!r}")
         path = normalize(raw, directory=directory)
         if len(path) > 4096 or len(path.split("/")) > 100:
             raise PackError("member path exceeds supported length or depth")
         self.original.add(path, directory)
         name = strip_path(path, self.strip, directory=directory)
-        if name is not None:
+        if name is not None and self.strip:
             self.index.add(name, directory)
         if directory:
+            if self.progress:
+                self.notify(self.total)
             return
         if size < 0 or size > self.limits.file_bytes:
             raise PackError(f"file byte limit exceeded: {path!r}")
         if self.total + size > self.limits.total_bytes:
-            raise PackError("expanded byte limit exceeded")
+            raise PackError(f"expanded byte limit exceeded ({self.limits.total_bytes} bytes) at {path!r}")
+        captured = self.capture.reserve(path, size) if self.capture else None
         digest = hashlib.sha256()
         remaining = size
         while remaining:
@@ -51,13 +56,25 @@ class Collector:
             if not chunk:
                 raise PackError(f"incomplete file: {path!r}")
             digest.update(chunk)
+            if captured is not None:
+                captured.extend(chunk)
             remaining -= len(chunk)
+            if self.progress:
+                self.notify(self.total + size - remaining)
         if stream.read(1):
             raise PackError(f"file size changed or exceeds declaration: {path!r}")
         self.total += size
         self.files.append(Entry(name, size, digest.hexdigest(), executable))
+        if self.progress:
+            self.notify(self.total)
+
+    def notify(self, expanded):
+        if self.progress:
+            self.progress(self.count, expanded)
 
     def inventory(self, name, kind, archive_bytes=None):
+        if self.progress:
+            self.progress(self.count, self.total, finished=True)
         return Inventory(
             name, kind, archive_bytes, tuple(sorted(self.files, key=lambda item: item.path))
         )
@@ -195,13 +212,13 @@ def read_tar(reader, collector):
                 raise PackError(f"unsupported member type: {item.name!r}")
 
 
-def scan(source, *, limits=Limits(), strip=0):
+def scan(source, *, limits=Limits(), strip=0, capture=None, progress=None):
     if strip < 0 or strip > 100:
         raise PackError("strip-components must be between 0 and 100")
     if any(value <= 0 for value in (limits.entries, limits.file_bytes, limits.total_bytes, limits.archive_bytes)):
         raise PackError("scan limits must be positive")
     path = Path(source)
-    collector = Collector(limits, strip)
+    collector = Collector(limits, strip, capture, progress)
     try:
         info = path.lstat()
         if path.is_symlink() or (

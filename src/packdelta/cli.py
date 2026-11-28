@@ -1,14 +1,15 @@
 import argparse
 import sys
-from collections import Counter
 from dataclasses import asdict
 from pathlib import Path
 
 from . import __version__
-from .compare import compare
+from .compare import iter_changes
+from .groups import summarize_changes
 from .inventory import scan
 from .model import Limits, PackError
 from .policy import Policy, check
+from .progress import Progress
 from .render import render
 from .selection import Selection, summary
 from .snapshot import read_input
@@ -38,6 +39,7 @@ def common(parser):
     defaults = Limits()
     parser.add_argument("--format", choices=("text", "json", "markdown", "html"), default="text")
     parser.add_argument("--limit", type=positive, default=50, help="maximum displayed rows; JSON is always complete")
+    parser.add_argument("--progress", action="store_true", help="report scanning progress to stderr")
     parser.add_argument("--max-entries", type=positive, default=defaults.entries)
     parser.add_argument("--max-member-bytes", type=positive, default=defaults.file_bytes)
     parser.add_argument("--max-total-bytes", type=positive, default=defaults.total_bytes)
@@ -64,6 +66,9 @@ def parser():
     diff.add_argument("--strip-before", type=non_negative, default=0)
     diff.add_argument("--strip-after", type=non_negative, default=0)
     diff.add_argument("--fail-on-change", action="store_true")
+    detail = diff.add_mutually_exclusive_group()
+    detail.add_argument("--summary-only", action="store_true", help="omit individual path changes")
+    detail.add_argument("--group-by", type=int, choices=range(1, 6), metavar="DEPTH", help="group changes by directory depth (1-5)")
     common(diff)
     filters(diff)
     verify = commands.add_parser("check", help="check package paths and budgets")
@@ -73,14 +78,26 @@ def parser():
     verify.add_argument("--strip-components", type=non_negative, default=0)
     verify.add_argument("--strip-baseline", type=non_negative, default=0)
     common(verify)
+    metadata = commands.add_parser("metadata", help="read npm or Python wheel package metadata")
+    metadata.add_argument("artifact")
+    metadata.add_argument("--kind", choices=("auto", "npm", "wheel"), default="auto")
+    common(metadata)
     return root
 
 
 def execute(args):
     limits = Limits(args.max_entries, args.max_member_bytes, args.max_total_bytes, args.max_input_bytes)
+    def progress(label):
+        return Progress(label) if args.progress else None
+
+    if args.command == "metadata":
+        from .metadata import inspect_metadata
+
+        inventory, package = inspect_metadata(args.artifact, kind=args.kind, limits=limits, progress=progress("artifact"))
+        return {"schema_version": 1, "command": "metadata", "artifact": summary(inventory), "package": package}, 0
     if args.command == "inspect":
         selection = Selection.from_args(args)
-        full = scan(args.artifact, limits=limits, strip=args.strip_components)
+        full = scan(args.artifact, limits=limits, strip=args.strip_components, progress=progress('artifact'))
         current = selection.apply(full)
         result = {"schema_version": 1, "command": "inspect", "artifact": current.data()}
         if selection.active:
@@ -88,12 +105,11 @@ def execute(args):
         return result, 0
     if args.command == "diff":
         selection = Selection.from_args(args)
-        full_before = read_input(args.before, limits=limits, strip=args.strip_before)
-        full_after = read_input(args.after, limits=limits, strip=args.strip_after)
+        full_before = read_input(args.before, limits=limits, strip=args.strip_before, progress=progress('before'))
+        full_after = read_input(args.after, limits=limits, strip=args.strip_after, progress=progress('after'))
         before = selection.apply(full_before)
         after = selection.apply(full_after)
-        changes = compare(before, after)
-        counts = Counter(change.status for change in changes)
+        details = summarize_changes(iter_changes(before, after), before, after, depth=args.group_by, compact=args.summary_only)
         result = {
             "schema_version": 1,
             "command": "diff",
@@ -104,15 +120,14 @@ def execute(args):
                 after.archive_bytes - before.archive_bytes
                 if before.archive_bytes is not None and after.archive_bytes is not None else None
             ),
-            "counts": {key: counts[key] for key in ("added", "removed", "modified", "mode")},
-            "changes": [change.data() for change in changes],
+            **details,
         }
         if selection.active:
             result["selection"] = selection.data(before=full_before, after=full_after)
-        return result, int(bool(changes and args.fail_on_change))
+        return result, int(bool(any(details['counts'].values()) and args.fail_on_change))
     policy = Policy.load(args.policy) if args.policy else Policy()
-    current = scan(args.artifact, limits=limits, strip=args.strip_components)
-    baseline = read_input(args.baseline, limits=limits, strip=args.strip_baseline) if args.baseline else None
+    current = scan(args.artifact, limits=limits, strip=args.strip_components, progress=progress('artifact'))
+    baseline = read_input(args.baseline, limits=limits, strip=args.strip_baseline, progress=progress('baseline')) if args.baseline else None
     findings = check(current, policy, baseline)
     return {
         "schema_version": 1,
@@ -125,13 +140,14 @@ def execute(args):
 
 def main(argv=None):
     args = parser().parse_args(argv)
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="backslashreplace")
+        except (AttributeError, ValueError):
+            pass
     try:
         result, code = execute(args)
         output = render(result, args.format, args.limit)
-        try:
-            sys.stdout.reconfigure(encoding="utf-8")
-        except (AttributeError, ValueError):
-            pass
         print(output)
         return code
     except PackError as exc:

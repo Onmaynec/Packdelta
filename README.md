@@ -22,16 +22,16 @@ Packdelta проверяет готовую сборку, которую пол�
 
 ## Установка
 
-Скачайте переносимый файл `packdelta-0.2.1.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
+Скачайте переносимый файл `packdelta-0.3.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
 
 ```sh
-python packdelta-0.2.1.pyz --help
+python packdelta-0.3.0.pyz --help
 ```
 
 Можно также установить готовый wheel-пакет:
 
 ```sh
-python -m pip install packdelta-0.2.1-py3-none-any.whl
+python -m pip install packdelta-0.3.0-py3-none-any.whl
 packdelta --version
 ```
 
@@ -79,6 +79,28 @@ packdelta diff old.zip new.zip --include "**/*.js" --include "**/*.css" --fail-o
 
 Указывайте шаблоны в кавычках, чтобы их не раскрывала оболочка. Несколько `--include` объединяются, а `--exclude` имеют приоритет. Синтаксис совпадает с [шаблонами политики](docs/policy.md). Фильтрация меняет только область отчёта: проверяются все записи архива, а результат `--fail-on-change` учитывает выбранные пути. Размер самого архива не распределяется между выбранными файлами. Отфильтрованный отчёт JSON нельзя использовать как полный список файлов для сравнения.
 
+### Большие сборки
+
+Чтобы узнать, какие каталоги отвечают за рост размера, не выводя тысячи путей:
+
+```sh
+packdelta diff old.zip new.zip --group-by 1
+packdelta diff old.zip new.zip --group-by 2 --format markdown
+packdelta diff old.zip new.zip --summary-only --fail-on-change
+packdelta inspect dist/app.zip --progress --format json > inventory.json
+```
+
+Группировка показывает суммарный размер файлов до и после в каталогах, где есть изменения. `--summary-only` оставляет только общую статистику; оба режима по-прежнему обнаруживают изменения содержимого. `--progress` выводит ход чтения в stderr, не нарушая формат отчёта. [Подробнее о компактных отчётах](docs/reports.md).
+
+### Метаданные пакетов
+
+```sh
+packdelta metadata my-package-1.0.0.tgz
+packdelta metadata my_package-1.0.0-py3-none-any.whl --format json
+```
+
+Для npm доступны зависимости, лицензия и требования к среде; для wheel — имя, версия, требования Python, зависимости с маркерами и теги совместимости. Пакеты не устанавливаются, исходный код и скрипты не запускаются. Команда читает только выбранные поля манифеста. [Поля и ограничения](docs/metadata.md).
+
 ## Проверки в CI
 
 По умолчанию команда `check` обнаруживает ряд подозрительных имён файлов, в том числе `.env`, `.npmrc`, имена закрытых ключей и содержимое `.git`. Для дополнительных требований добавьте в репозиторий файл политики:
@@ -107,7 +129,7 @@ packdelta check dist/app.zip --policy release-policy.json
 Добавьте шаг после сборки артефакта:
 
 ```yaml
-- uses: Onmaynec/packdelta@v0.2.1
+- uses: Onmaynec/packdelta@v0.3.0
   with:
     artifact: dist/app.zip
     policy: release-policy.json
@@ -125,7 +147,7 @@ packdelta check dist/app.zip --format markdown >> "$GITHUB_STEP_SUMMARY"
 packdelta inspect dist/app.zip --format json > inventory.json
 ```
 
-Текстовые, Markdown- и HTML-отчёты по умолчанию содержат до 50 строк. Используйте `--limit 200`, чтобы увеличить число строк. JSON всегда содержит полный результат выбранной области и поле `schema_version`. При фильтрации появляется поле `selection` со сведениями о полной сборке. Содержимое файлов в отчёты не включается.
+Текстовые, Markdown- и HTML-отчёты по умолчанию содержат до 50 строк. Используйте `--limit 200`, чтобы увеличить число строк. JSON содержит полный результат выбранной области и режима отчёта, а также поле `schema_version`. При фильтрации появляется поле `selection` со сведениями о полной сборке. В обычных отчётах содержимое файлов не выводится; команда `metadata` возвращает выбранные поля манифестов.
 
 ## Поддерживаемые форматы
 
@@ -136,7 +158,7 @@ packdelta inspect dist/app.zip --format json > inventory.json
 | TAR | .tar, .tar.gz, .tgz, .tar.bz2, .tbz2, .tar.xz, .txz |
 | Сохранённый список файлов | .json (только для `diff` и `check --baseline`) |
 
-Packdelta рассматривает их как контейнеры файлов. Утилита не анализирует специфичные для пакетов манифесты, нативные исполняемые файлы и вложенные архивы.
+Команды `inspect`, `diff` и `check` рассматривают сборки как контейнеры файлов. Команда `metadata` дополнительно распознаёт npm и wheel. Утилита не анализирует исполняемые файлы и вложенные архивы.
 
 ## Коды завершения
 
@@ -162,6 +184,7 @@ python -m pip install -e .
 python -m unittest discover -s tests -v
 python examples/make_demo.py
 packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1
+python scripts/benchmark.py --files 10000 --runs 3
 ```
 
 Дополнительные материалы: [участие в разработке](CONTRIBUTING.md), [безопасность](SECURITY.md), [история изменений](CHANGELOG.md), [дорожная карта](docs/roadmap.md).

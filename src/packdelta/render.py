@@ -1,6 +1,7 @@
 import html
 import json
 import unicodedata
+from heapq import nsmallest
 
 
 def size(value):
@@ -46,6 +47,10 @@ def summary(data):
             expanded,
             f"{counts['added']} added · {counts['removed']} removed · {counts['modified']} modified · {counts['mode']} mode",
         )
+    if kind == "metadata":
+        package = data["package"]
+        return (display(data["artifact"]["name"]), f"{display(package['name'])} {display(package['version'])}",
+                f"{package['kind']} package · {data['artifact']['file_count']:,} files")
     return (
         f"{display(data['artifact']['name'])}",
         "PASS" if data["passed"] else "FAIL",
@@ -53,15 +58,47 @@ def summary(data):
     )
 
 
+def smallest(items, limit, key):
+    if limit is None or limit >= len(items):
+        return sorted(items, key=key)
+    return nsmallest(limit, items, key=key)
+
+
+def metadata_rows(package):
+    for key, value in package.items():
+        if key in ("kind", "name", "version") or value is None:
+            continue
+        if isinstance(value, dict):
+            for name, detail in value.items():
+                yield display(key), display(name), display(detail)
+        elif isinstance(value, list):
+            for detail in value:
+                yield display(key), "—", display(detail)
+        else:
+            yield display(key), "—", display(value)
+
+
 def table_data(data, limit=None):
     command = data["command"]
     if command == "inspect":
-        items = sorted(data["artifact"]["files"], key=lambda e: (-e["size"], e["path"]))
+        entries = data["artifact"]["files"]
+        items = smallest(entries, limit, key=lambda e: (-e["size"], e["path"]))
         headers = ("Bytes", "SHA-256", "Path")
         rows = [(size(entry["size"]), entry["sha256"][:12], display(entry["path"])) for entry in items]
-    elif command == "diff":
+        return headers, rows, len(entries)
+    if command == "diff":
+        if data.get("detail") == "summary":
+            return (), [], 0
+        if data.get("detail") == "groups":
+            groups = data["groups"]
+            items = smallest(groups, limit, key=lambda g: (-abs(g["delta_bytes"]), g["path"]))
+            headers = ("Before", "After", "Delta", "Changes", "Directory")
+            rows = [(size(g["before_bytes"]), size(g["after_bytes"]), signed(g["delta_bytes"]),
+                     str(sum(g["counts"].values())), display(g["path"])) for g in items]
+            return headers, rows, len(groups)
+        changes = data["changes"]
         headers = ("Change", "Before", "After", "Delta", "Path")
-        items = sorted(data["changes"], key=lambda c: (-abs(c["delta_bytes"]), c["path"]))
+        items = smallest(changes, limit, key=lambda c: (-abs(c["delta_bytes"]), c["path"]))
         rows = [
             (
                 c["status"],
@@ -72,10 +109,26 @@ def table_data(data, limit=None):
             )
             for c in items
         ]
-    else:
-        headers = ("Rule", "Path", "Detail")
-        rows = [(f["rule"], display(f["path"] or "—"), display(f["message"])) for f in data["findings"]]
-    return headers, rows[:limit], len(rows)
+        return headers, rows, len(changes)
+    if command == "metadata":
+        rows = list(metadata_rows(data["package"]))
+        return ("Field", "Name", "Value"), rows[:limit], len(rows)
+    headers = ("Rule", "Path", "Detail")
+    findings = data["findings"]
+    rows = [(f["rule"], display(f["path"] or "—"), display(f["message"])) for f in findings[:limit]]
+    return headers, rows, len(findings)
+
+
+def report_note(data):
+    notes = []
+    if data.get("detail") == "summary":
+        notes.append("Summary only. Individual changes omitted.")
+    elif data.get("detail") == "groups":
+        notes.append(f"Grouped by directory (depth {data['group_depth']}). Only directories with changes are shown.")
+    note = selection_note(data)
+    if note:
+        notes.append(note)
+    return " ".join(notes) or None
 
 
 def selection_note(data):
@@ -95,15 +148,15 @@ def text_report(data, limit):
     first, second, third = summary(data)
     headers, rows, total = table_data(data, limit)
     lines = [f"packdelta {data['command']}", "", first, f"{second}  |  {third}", ""]
-    note = selection_note(data)
+    note = report_note(data)
     if note:
         lines.extend([note, ""])
     if rows:
         widths = [max(len(header), *(len(row[i]) for row in rows)) for i, header in enumerate(headers[:-1])]
         for row in [headers, *rows]:
             lines.append("  ".join([*(value.ljust(width) for value, width in zip(row[:-1], widths)), row[-1]]))
-    else:
-        lines.append("No entries." if data["command"] == "inspect" else "No changes." if data["command"] == "diff" else "All checks passed.")
+    elif data.get("detail") != "summary":
+        lines.append("No entries." if data["command"] in ("inspect", "metadata") else "No changes." if data["command"] == "diff" else "All checks passed.")
     if total > len(rows):
         lines.append(f"\n{total - len(rows):,} more; increase --limit or use --format json.")
     return "\n".join(lines)
@@ -118,7 +171,7 @@ def markdown_report(data, limit):
     first, second, third = summary(data)
     headers, rows, total = table_data(data, limit)
     lines = [f"## Packdelta / {data['command']}", "", markdown_cell(first), "", f"**{markdown_cell(second)}** · {markdown_cell(third)}", ""]
-    note = selection_note(data)
+    note = report_note(data)
     if note:
         lines.extend([markdown_cell(note), ""])
     if rows:
@@ -137,9 +190,11 @@ def html_report(data, limit):
     body = "".join(
         "<tr>" + "".join(f"<td>{esc(value)}</td>" for value in row) + "</tr>" for row in rows
     )
-    more = f"{len(rows):,} / {total:,} entries"
-    note = selection_note(data)
+    more = "Summary only" if data.get("detail") == "summary" else f"{len(rows):,} / {total:,} entries"
+    note = report_note(data)
     note_html = f'<p class="muted">{esc(note)}</p>' if note else ""
+    table_html = f'<div class="scroll"><table><thead><tr>{headings}</tr></thead><tbody>{body}</tbody></table></div>' if headers else ""
+    content_note = "Selected metadata fields" if data["command"] == "metadata" else "No file contents included"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark"><title>Packdelta / {esc(data['command'])}</title>
@@ -147,8 +202,8 @@ def html_report(data, limit):
 *{{box-sizing:border-box}}body{{background:#080808;color:#eee;font:14px system-ui,sans-serif;margin:0}}main{{max-width:1200px;margin:auto;padding:48px 24px}}header{{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #303030;padding-bottom:20px}}.brand{{font-weight:700;font-size:20px;letter-spacing:-.04em}}.muted{{color:#a0a0a0}}.eyebrow{{font:12px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase}}h1{{font-size:clamp(22px,4vw,38px);letter-spacing:-.04em;overflow-wrap:anywhere}}.metrics{{display:grid;grid-template-columns:1fr 2fr;gap:12px;margin:28px 0}}.metric{{padding:20px;background:#101010;border:1px solid #303030;border-radius:8px}}.value{{font-size:22px;font-weight:600;overflow-wrap:anywhere}}.scroll{{overflow-x:auto;border:1px solid #303030;border-radius:8px}}table{{width:100%;border-collapse:collapse;text-align:left}}th{{background:#151515;color:#a0a0a0;font-size:12px;text-transform:uppercase;letter-spacing:.06em}}th,td{{padding:13px 16px;border-bottom:1px solid #262626}}td{{font:13px ui-monospace,monospace;overflow-wrap:anywhere}}tr:last-child td{{border-bottom:0}}td:last-child{{min-width:200px}}footer{{margin-top:20px;font-size:12px;color:#aaa}}@media(max-width:600px){{main{{padding:28px 16px}}.metrics{{grid-template-columns:1fr}}}}
 </style></head><body><main><header><span class="brand">packdelta<span class="muted"> /</span></span><span class="eyebrow muted">Release inventory</span></header>
 <p class="eyebrow muted">{esc(data['command'])}</p><h1>{esc(first)}</h1><div class="metrics"><div class="metric"><div class="eyebrow muted">Result</div><div class="value">{esc(second)}</div></div><div class="metric"><div class="eyebrow muted">Summary</div><div class="value">{esc(third)}</div></div></div>
-{note_html}<div class="scroll"><table><thead><tr>{headings}</tr></thead><tbody>{body}</tbody></table></div>
-<footer>{more} · Generated locally with Packdelta · No file contents included</footer></main></body></html>"""
+{note_html}{table_html}
+<footer>{more} · Generated locally with Packdelta · {content_note}</footer></main></body></html>"""
 
 
 def render(data, output_format, limit):

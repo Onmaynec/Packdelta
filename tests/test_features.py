@@ -141,12 +141,12 @@ class ActionTests(unittest.TestCase):
         data = b"app"
         digest = hashlib.sha256(data).hexdigest()
         def fetch(url, maximum):
-            return f"{digest}  packdelta-0.2.1.pyz\n".encode() if url.endswith(".txt") else data
-        self.assertEqual(fetch_app("v0.2.1", fetch), data)
+            return f"{digest}  packdelta-0.3.0.pyz\n".encode() if url.endswith(".txt") else data
+        self.assertEqual(fetch_app("v0.3.0", fetch), data)
         with self.assertRaises(ValueError):
-            fetch_app("../v0.2.1", lambda *args: self.fail("unexpected request"))
+            fetch_app("../v0.3.0", lambda *args: self.fail("unexpected request"))
         with self.assertRaises(ValueError):
-            fetch_app("v0.2.1", lambda url, limit: b"0" * 64 + b"  packdelta-0.2.1.pyz\n")
+            fetch_app("v0.3.0", lambda url, limit: b"0" * 64 + b"  packdelta-0.3.0.pyz\n")
 
     def test_action_runs_real_zipapp(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -160,7 +160,7 @@ class ActionTests(unittest.TestCase):
             data = app.read_bytes()
             digest = hashlib.sha256(data).hexdigest()
             def fetch(url, maximum):
-                return f"{digest}  packdelta-0.2.1.pyz\n".encode() if url.endswith(".txt") else data
+                return f"{digest}  packdelta-0.3.0.pyz\n".encode() if url.endswith(".txt") else data
             artifact = root / "artifact.zip"
             with ZipFile(artifact, "w") as archive:
                 archive.writestr("README.md", "hello")

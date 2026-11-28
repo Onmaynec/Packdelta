@@ -1,4 +1,4 @@
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 
 class PackError(Exception):
@@ -20,6 +20,9 @@ class Entry:
     sha256: str
     executable: bool | None
 
+    def data(self):
+        return {"path": self.path, "size": self.size, "sha256": self.sha256, "executable": self.executable}
+
 
 @dataclass(frozen=True)
 class Inventory:
@@ -39,7 +42,7 @@ class Inventory:
             "archive_bytes": self.archive_bytes,
             "expanded_bytes": self.bytes,
             "file_count": len(self.files),
-            "files": [asdict(entry) for entry in self.files],
+            "files": [entry.data() for entry in self.files],
         }
 
 
@@ -57,7 +60,13 @@ class Change:
         )
 
     def data(self):
-        return {**asdict(self), "delta_bytes": self.delta}
+        return {
+            "path": self.path,
+            "status": self.status,
+            "before": self.before.data() if self.before else None,
+            "after": self.after.data() if self.after else None,
+            "delta_bytes": self.delta,
+        }
 
 
 @dataclass(frozen=True)

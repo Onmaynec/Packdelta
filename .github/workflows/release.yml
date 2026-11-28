@@ -58,6 +58,7 @@ jobs:
           sha256sum --check SHA256SUMS.txt
           python *.pyz --version
           packdelta check *.whl
+          python *.pyz metadata *.whl --format json
           packdelta check *.pyz
       - uses: actions/upload-artifact@v4
         with:

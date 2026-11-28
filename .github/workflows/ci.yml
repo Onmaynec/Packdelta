@@ -25,3 +25,4 @@ jobs:
       - run: packdelta --version
       - run: python examples/make_demo.py
       - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1 --format json
+      - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1 --group-by 1 --progress --format json
