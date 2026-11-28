@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "command": "metadata",
+  "artifact": {
+    "name": "demo-1.0-py3-none-any.whl",
+    "format": "zip",
+    "archive_bytes": 931,
+    "expanded_bytes": 421,
+    "file_count": 4
+  },
+  "package": {
+    "kind": "wheel",
+    "path": "demo-1.0.dist-info/METADATA",
+    "name": "demo",
+    "version": "1.0",
+    "metadata_version": "2.4",
+    "wheel_version": "1.0",
+    "requires_python": ">=3.10",
+    "license_expression": null,
+    "license": null,
+    "requires_dist": [
+      "sample>=1.0"
+    ],
+    "provides_extra": [],
+    "tags": [
+      "py3-none-any"
+    ],
+    "root_is_purelib": true
+  }
+}

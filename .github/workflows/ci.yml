@@ -21,8 +21,10 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m pip install .
+      - run: python -m pip install -r requirements-test.txt
       - run: python -m unittest discover -s tests -v
       - run: packdelta --version
       - run: python examples/make_demo.py
       - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1 --format json
       - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1 --group-by 1 --progress --format json
+      - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1 --detect-renames --group-by 1 --format json

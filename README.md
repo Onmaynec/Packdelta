@@ -22,16 +22,16 @@ Packdelta проверяет готовую сборку, которую пол�
 
 ## Установка
 
-Скачайте переносимый файл `packdelta-0.5.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
+Скачайте переносимый файл `packdelta-0.6.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
 
 ```sh
-python packdelta-0.5.0.pyz --help
+python packdelta-0.6.0.pyz --help
 ```
 
 Можно также установить готовый wheel-пакет:
 
 ```sh
-python -m pip install packdelta-0.5.0-py3-none-any.whl
+python -m pip install packdelta-0.6.0-py3-none-any.whl
 packdelta --version
 ```
 
@@ -58,6 +58,17 @@ packdelta diff v1.tgz v2.tgz --strip-before 1 --strip-after 1
 ```
 
 Изменения содержимого обнаруживаются даже при одинаковом размере файлов. Разница в суммарном размере файлов и размере самих архивов выводится отдельно. Степень сжатия, временные метки и порядок записей не считаются изменениями содержимого. Изменение права на выполнение определяется, если оба источника содержат соответствующие метаданные.
+
+### Переименования и перемещения
+
+Если файл изменил путь, но сохранил содержимое, можно выделить его в отдельную категорию:
+
+```sh
+packdelta diff old.zip new.zip --detect-renames
+packdelta diff old.zip new.zip --detect-renames --group-by 1 --format json
+```
+
+Сопоставляются только однозначные пары удалённых и добавленных файлов по размеру и SHA-256. Неоднозначные пары остаются отдельными добавлениями и удалениями. Без флага поведение не меняется; перемещение считается изменением при `--fail-on-change`. [Подробности об отчётах](docs/reports.md).
 
 ### Сравнение без старого архива
 
@@ -166,6 +177,17 @@ packdelta check dist/app.zip --baseline previous.json --policy release-policy.js
 
 В отчёте о превышении видны фактическое значение, лимит и величина превышения.
 
+Чтобы контролировать лишние копии содержимого в CI, добавьте независимые лимиты в политику:
+
+```json
+{
+  "max_redundant_bytes": 1048576,
+  "max_duplicate_files": 5
+}
+```
+
+Первый лимит ограничивает логический объём лишних копий, второй — их количество (без первых экземпляров в каждой группе). Пустые дубликаты учитываются только в количестве.
+
 После успешного прохождения политики можно сразу сохранить полный список для следующей сборки:
 
 ```sh
@@ -180,7 +202,7 @@ packdelta validate-inventory current.json
 Добавьте шаг после сборки артефакта:
 
 ```yaml
-- uses: Onmaynec/packdelta@v0.5.0
+- uses: Onmaynec/packdelta@v0.6.0
   with:
     artifact: dist/app.zip
     policy: release-policy.json
@@ -199,6 +221,8 @@ packdelta inspect dist/app.zip --format json > inventory.json
 ```
 
 Текстовые, Markdown- и HTML-отчёты по умолчанию содержат до 50 строк. Используйте `--limit 200`, чтобы увеличить число строк. JSON содержит полный результат выбранной области и режима отчёта, а также поле `schema_version`. При фильтрации появляется поле `selection` со сведениями о полной сборке. В обычных отчётах содержимое файлов не выводится; команды `metadata` и `metadata-diff` возвращают выбранные поля манифестов. В отчётах о целостности и дубликатах содержимое не выводится.
+
+Для интеграций доступен [контракт JSON версии 1](docs/json-contract.md): машиночитаемая [схема](schemas/report-v1.schema.json) и [примеры результатов](schemas/examples).
 
 ## Поддерживаемые форматы
 
@@ -232,6 +256,7 @@ packdelta inspect dist/app.zip --format json > inventory.json
 
 ```sh
 python -m pip install -e .
+python -m pip install -r requirements-test.txt
 python -m unittest discover -s tests -v
 python examples/make_demo.py
 packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1

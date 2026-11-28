@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "command": "diff",
+  "before": {
+    "name": "old.zip",
+    "format": "zip",
+    "archive_bytes": null,
+    "expanded_bytes": 0,
+    "file_count": 0
+  },
+  "after": {
+    "name": "new.zip",
+    "format": "zip",
+    "archive_bytes": null,
+    "expanded_bytes": 5,
+    "file_count": 1
+  },
+  "delta_bytes": 5,
+  "archive_delta_bytes": null,
+  "counts": {
+    "added": 1,
+    "removed": 0,
+    "modified": 0,
+    "mode": 0,
+    "renamed": 0
+  },
+  "detail": "summary",
+  "selection": {
+    "include": [
+      "assets/**"
+    ],
+    "exclude": [],
+    "scope": "filtered",
+    "full": {
+      "before": {
+        "name": "old.zip",
+        "format": "zip",
+        "archive_bytes": 296,
+        "expanded_bytes": 12,
+        "file_count": 3
+      },
+      "after": {
+        "name": "new.zip",
+        "format": "zip",
+        "archive_bytes": 392,
+        "expanded_bytes": 16,
+        "file_count": 4
+      }
+    }
+  }
+}

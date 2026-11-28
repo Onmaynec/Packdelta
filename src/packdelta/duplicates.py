@@ -1,3 +1,13 @@
+from collections import Counter
+
+
+def duplicate_totals(inventory):
+    copies = Counter((entry.size, entry.sha256) for entry in inventory.files)
+    extra = sum(count - 1 for count in copies.values())
+    redundant = sum(size * (count - 1) for (size, _), count in copies.items())
+    return extra, redundant
+
+
 def find_duplicates(inventory):
     candidates = {}
     for entry in inventory.files:

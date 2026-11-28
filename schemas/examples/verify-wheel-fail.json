@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "command": "verify-wheel",
+  "artifact": {
+    "name": "broken.whl",
+    "format": "zip",
+    "archive_bytes": 934,
+    "expanded_bytes": 424,
+    "file_count": 4
+  },
+  "passed": false,
+  "record_rows": 4,
+  "verified_files": 2,
+  "finding_counts": {
+    "record_hash": 1,
+    "record_size": 1
+  },
+  "findings": [
+    {
+      "rule": "record_hash",
+      "path": "demo/__init__.py",
+      "message": "file hash differs from RECORD"
+    },
+    {
+      "rule": "record_size",
+      "path": "demo/__init__.py",
+      "message": "size is 7 bytes; RECORD declares 4 bytes"
+    }
+  ]
+}

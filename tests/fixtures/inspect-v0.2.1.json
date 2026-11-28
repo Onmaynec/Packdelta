@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "command": "inspect",
+  "artifact": {
+    "name": "legacy.zip",
+    "format": "zip",
+    "archive_bytes": 226,
+    "expanded_bytes": 12,
+    "file_count": 2,
+    "files": [
+      {
+        "path": "README.md",
+        "size": 6,
+        "sha256": "5891b5b522d5df086d0ff0b110fbd9d21bb4fc7163af34d08286a2e846f6be03",
+        "executable": false
+      },
+      {
+        "path": "src/main.py",
+        "size": 6,
+        "sha256": "9e26bf369911c45c243c684147b23fc9e1dcfcf257d299a1c632016a6fcd33f4",
+        "executable": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "schema_version": 1,
+  "command": "check",
+  "artifact": {
+    "name": "old.zip",
+    "format": "zip",
+    "archive_bytes": 296,
+    "expanded_bytes": 12,
+    "file_count": 3
+  },
+  "passed": true,
+  "finding_counts": {},
+  "findings": []
+}

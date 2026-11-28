@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "command": "verify-wheel",
+  "artifact": {
+    "name": "demo-1.0-py3-none-any.whl",
+    "format": "zip",
+    "archive_bytes": 931,
+    "expanded_bytes": 421,
+    "file_count": 4
+  },
+  "passed": true,
+  "record_rows": 4,
+  "verified_files": 3,
+  "finding_counts": {},
+  "findings": []
+}

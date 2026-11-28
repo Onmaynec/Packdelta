@@ -4,7 +4,7 @@ from collections import Counter
 from pathlib import Path
 
 from . import __version__
-from .compare import iter_changes
+from .compare import detect_renames, iter_changes
 from .groups import summarize_changes
 from .inventory import scan
 from .model import Limits, PackError
@@ -66,6 +66,7 @@ def parser():
     diff.add_argument("--strip-before", type=non_negative, default=0)
     diff.add_argument("--strip-after", type=non_negative, default=0)
     diff.add_argument("--fail-on-change", action="store_true")
+    diff.add_argument("--detect-renames", action="store_true", help="match unique removed and added files by size and SHA-256")
     detail = diff.add_mutually_exclusive_group()
     detail.add_argument("--summary-only", action="store_true", help="omit individual path changes")
     detail.add_argument("--group-by", type=int, choices=range(1, 6), metavar="DEPTH", help="group changes by directory depth (1-5)")
@@ -169,7 +170,11 @@ def execute(args):
         full_after = read_input(args.after, limits=limits, strip=args.strip_after, progress=progress('after'))
         before = selection.apply(full_before)
         after = selection.apply(full_after)
-        details = summarize_changes(iter_changes(before, after), before, after, depth=args.group_by, compact=args.summary_only)
+        changes = iter_changes(before, after)
+        if args.detect_renames:
+            changes = detect_renames(changes)
+        details = summarize_changes(changes, before, after, depth=args.group_by,
+                                    compact=args.summary_only, renames=args.detect_renames)
         result = {
             "schema_version": 1,
             "command": "diff",

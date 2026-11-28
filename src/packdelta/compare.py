@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from .model import Change
 
 
@@ -22,3 +24,27 @@ def iter_changes(before, after):
 
 def compare(before, after):
     return list(iter_changes(before, after))
+
+
+def detect_renames(changes):
+    removed, added = defaultdict(list), defaultdict(list)
+    others = []
+    for change in changes:
+        if change.status == "removed":
+            entry = change.before
+            removed[entry.size, entry.sha256].append(change)
+        elif change.status == "added":
+            entry = change.after
+            added[entry.size, entry.sha256].append(change)
+        else:
+            others.append(change)
+    for key, old in removed.items():
+        new = added.get(key, ())
+        if len(old) == len(new) == 1:
+            others.append(Change(new[0].path, "renamed", old[0].before, new[0].after))
+            del added[key]
+        else:
+            others.extend(old)
+    for remaining in added.values():
+        others.extend(remaining)
+    return sorted(others, key=lambda change: change.path)

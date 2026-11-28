@@ -8,24 +8,34 @@ def folder(path, depth):
     return "/".join(path.split("/")[:-1][:depth]) or "."
 
 
-def summarize_changes(changes, before, after, *, depth=None, compact=False):
+def summarize_changes(changes, before, after, *, depth=None, compact=False, renames=False):
     counts = Counter()
     detail = []
     groups = {}
+    statuses = (*STATUSES, "renamed") if renames else STATUSES
+    group_statuses = (*statuses, "renamed_out") if renames else statuses
+
+    def group_for(key):
+        if key not in groups:
+            groups[key] = {
+                "path": key, "before_bytes": 0, "after_bytes": 0,
+                "before_files": 0, "after_files": 0,
+                "counts": dict.fromkeys(group_statuses, 0),
+            }
+        return groups[key]
+
     for change in changes:
         counts[change.status] += 1
         if depth is not None:
             key = folder(change.path, depth)
-            if key not in groups:
-                groups[key] = {
-                    "path": key, "before_bytes": 0, "after_bytes": 0,
-                    "before_files": 0, "after_files": 0,
-                    "counts": dict.fromkeys(STATUSES, 0),
-                }
-            groups[key]["counts"][change.status] += 1
+            group_for(key)["counts"][change.status] += 1
+            if renames and change.status == "renamed":
+                source = folder(change.before.path, depth)
+                if source != key:
+                    group_for(source)["counts"]["renamed_out"] += 1
         elif not compact:
             detail.append(change.data())
-    result = {"counts": {key: counts[key] for key in STATUSES}}
+    result = {"counts": {key: counts[key] for key in statuses}}
     if depth is not None:
         for side, inventory in (("before", before), ("after", after)):
             for entry in inventory.files:

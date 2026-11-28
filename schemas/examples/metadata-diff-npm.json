@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "command": "metadata-diff",
+  "kind": "npm",
+  "before": {
+    "artifact": {
+      "name": "npm-old.zip",
+      "format": "zip",
+      "archive_bytes": 184,
+      "expanded_bytes": 62,
+      "file_count": 1
+    },
+    "name": "demo",
+    "version": "1.0"
+  },
+  "after": {
+    "artifact": {
+      "name": "npm-new.zip",
+      "format": "zip",
+      "archive_bytes": 184,
+      "expanded_bytes": 62,
+      "file_count": 1
+    },
+    "name": "demo",
+    "version": "2.0"
+  },
+  "counts": {
+    "added": 0,
+    "removed": 0,
+    "modified": 2
+  },
+  "changes": [
+    {
+      "section": "fields",
+      "name": "version",
+      "status": "modified",
+      "before": "1.0",
+      "after": "2.0"
+    },
+    {
+      "section": "dependencies",
+      "name": "sample",
+      "status": "modified",
+      "before": "^1",
+      "after": "^2"
+    }
+  ]
+}

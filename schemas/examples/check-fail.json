@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "command": "check",
+  "artifact": {
+    "name": "new.zip",
+    "format": "zip",
+    "archive_bytes": 392,
+    "expanded_bytes": 16,
+    "file_count": 4
+  },
+  "passed": false,
+  "finding_counts": {
+    "max_duplicate_files": 1,
+    "max_expanded_bytes": 1,
+    "require": 1
+  },
+  "findings": [
+    {
+      "rule": "max_expanded_bytes",
+      "path": null,
+      "message": "16 bytes exceeds 0 bytes; over by 16 bytes",
+      "actual": 16,
+      "limit": 0,
+      "unit": "bytes",
+      "excess": 16
+    },
+    {
+      "rule": "max_duplicate_files",
+      "path": null,
+      "message": "1 files exceeds 0 files; over by 1 files",
+      "actual": 1,
+      "limit": 0,
+      "unit": "files",
+      "excess": 1
+    },
+    {
+      "rule": "require",
+      "path": null,
+      "message": "no file matches 'LICENSE'",
+      "pattern": "LICENSE"
+    }
+  ]
+}

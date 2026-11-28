@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "command": "metadata",
+  "artifact": {
+    "name": "npm-old.zip",
+    "format": "zip",
+    "archive_bytes": 184,
+    "expanded_bytes": 62,
+    "file_count": 1
+  },
+  "package": {
+    "kind": "npm",
+    "path": "package.json",
+    "name": "demo",
+    "version": "1.0",
+    "license": null,
+    "private": false,
+    "dependencies": {
+      "sample": "^1"
+    },
+    "devDependencies": {},
+    "peerDependencies": {},
+    "optionalDependencies": {},
+    "engines": {}
+  }
+}

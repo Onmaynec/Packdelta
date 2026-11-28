@@ -45,7 +45,8 @@ def summary(data):
         return (
             f"{display(data['before']['name'])} → {display(data['after']['name'])}",
             expanded,
-            f"{counts['added']} added · {counts['removed']} removed · {counts['modified']} modified · {counts['mode']} mode",
+            f"{counts['added']} added · {counts['removed']} removed · {counts['modified']} modified · {counts['mode']} mode"
+            + (f" · {counts['renamed']} renamed" if "renamed" in counts else ""),
         )
     if kind == "duplicates":
         return (display(data["artifact"]["name"]), f"{data['group_count']:,} duplicate groups",
@@ -128,7 +129,7 @@ def table_data(data, limit=None):
                 size(c["before"]["size"]) if c["before"] else "—",
                 size(c["after"]["size"]) if c["after"] else "—",
                 signed(c["delta_bytes"]),
-                display(c["path"]),
+                display(c["before"]["path"] + " → " + c["path"] if c["status"] == "renamed" else c["path"]),
             )
             for c in items
         ]
@@ -165,6 +166,8 @@ def report_note(data):
         notes.append("Summary only. Individual changes omitted.")
     elif data.get("detail") == "groups":
         notes.append(f"Grouped by directory (depth {data['group_depth']}). Only directories with changes are shown.")
+    if data["command"] == "diff" and data.get("detail") == "groups" and "renamed" in data["counts"]:
+        notes.append("Moves across groups count in both source and destination rows.")
     if data["command"] == "validate-inventory":
         notes.append("Inventory structure is valid; contents are not authenticated.")
     if data["command"] in ("check", "verify-wheel"):

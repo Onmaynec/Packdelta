@@ -6,6 +6,7 @@
 
        python -m pip install "setuptools>=77" wheel
        python -m pip install --no-build-isolation .
+       python -m pip install -r requirements-test.txt
        python -m unittest discover -s tests -v
        python scripts/build_release.py
 

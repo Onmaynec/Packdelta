@@ -1,0 +1,52 @@
+{
+  "schema_version": 1,
+  "command": "metadata-diff",
+  "kind": "wheel",
+  "before": {
+    "artifact": {
+      "name": "demo-1.0-py3-none-any.whl",
+      "format": "zip",
+      "archive_bytes": 931,
+      "expanded_bytes": 421,
+      "file_count": 4
+    },
+    "name": "demo",
+    "version": "1.0"
+  },
+  "after": {
+    "artifact": {
+      "name": "demo-2.0-py3-none-any.whl",
+      "format": "zip",
+      "archive_bytes": 931,
+      "expanded_bytes": 421,
+      "file_count": 4
+    },
+    "name": "demo",
+    "version": "2.0"
+  },
+  "counts": {
+    "added": 0,
+    "removed": 0,
+    "modified": 2
+  },
+  "changes": [
+    {
+      "section": "fields",
+      "name": "version",
+      "status": "modified",
+      "before": "1.0",
+      "after": "2.0"
+    },
+    {
+      "section": "requires_dist",
+      "name": "sample",
+      "status": "modified",
+      "before": [
+        "sample>=1.0"
+      ],
+      "after": [
+        "sample>=2.0"
+      ]
+    }
+  ]
+}

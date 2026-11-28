@@ -2,6 +2,7 @@ import json
 from dataclasses import dataclass
 from pathlib import Path
 
+from .duplicates import duplicate_totals
 from .model import Finding, PackError
 from .paths import matches, validate_pattern
 
@@ -58,6 +59,8 @@ class Policy:
     deny_sensitive_paths: bool = True
     path_budgets: tuple[PathBudget, ...] = ()
     deny_new_extensions: bool = False
+    max_redundant_bytes: int | None = None
+    max_duplicate_files: int | None = None
 
     @classmethod
     def load(cls, path):
@@ -75,7 +78,10 @@ class Policy:
         if unknown:
             raise PackError(f"unknown policy field: {sorted(unknown)[0]!r}")
         for key, value in data.items():
-            if key.startswith("max_"):
+            if key == "max_duplicate_files":
+                if type(value) is not int or value < 0:
+                    raise PackError(f"{key} must be a non-negative integer in files")
+            elif key.startswith("max_"):
                 byte_limit(key, value)
             if key in ("deny_sensitive_paths", "deny_new_extensions") and type(value) is not bool:
                 raise PackError(f"{key} must be a boolean")
@@ -104,10 +110,10 @@ def unique_keys(items):
     return result
 
 
-def numeric_finding(rule, actual, maximum, *, path=None, pattern=None, baseline=None):
+def numeric_finding(rule, actual, maximum, *, path=None, pattern=None, baseline=None, unit="bytes"):
     return Finding(
-        rule, path, f"{actual} bytes exceeds {maximum} bytes; over by {actual - maximum} bytes",
-        actual=actual, limit=maximum, unit="bytes", baseline=baseline, pattern=pattern,
+        rule, path, f"{actual} {unit} exceeds {maximum} {unit}; over by {actual - maximum} {unit}",
+        actual=actual, limit=maximum, unit=unit, baseline=baseline, pattern=pattern,
     )
 
 
@@ -157,6 +163,14 @@ def check(inventory, policy, baseline=None):
     for rule, actual, maximum, previous in budgets:
         if maximum is not None and actual > maximum:
             findings.append(numeric_finding(rule, actual, maximum, baseline=previous))
+    if policy.max_duplicate_files is not None or policy.max_redundant_bytes is not None:
+        extra, redundant = duplicate_totals(inventory)
+        for rule, actual, maximum, unit in (
+            ("max_duplicate_files", extra, policy.max_duplicate_files, "files"),
+            ("max_redundant_bytes", redundant, policy.max_redundant_bytes, "bytes"),
+        ):
+            if maximum is not None and actual > maximum:
+                findings.append(numeric_finding(rule, actual, maximum, unit=unit))
     for budget in policy.path_budgets:
         current = matching_bytes(inventory, budget.pattern)
         maximum = budget.max_expanded_bytes

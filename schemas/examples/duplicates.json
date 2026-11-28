@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "command": "duplicates",
+  "artifact": {
+    "name": "new.zip",
+    "format": "zip",
+    "archive_bytes": 392,
+    "expanded_bytes": 16,
+    "file_count": 4
+  },
+  "group_count": 1,
+  "duplicate_files": 1,
+  "redundant_bytes": 4,
+  "groups": [
+    {
+      "size": 4,
+      "sha256": "0967115f2813a3541eaef77de9d9d5773f1c0c04314b0bbfe4ff3b3b1c55b5d5",
+      "paths": [
+        "extra",
+        "keep"
+      ],
+      "file_count": 2,
+      "redundant_bytes": 4
+    }
+  ]
+}

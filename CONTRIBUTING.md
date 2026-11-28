@@ -6,6 +6,7 @@
 
     python -m venv .venv
     python -m pip install -e .
+    python -m pip install -r requirements-test.txt
     python -m unittest discover -s tests -v
 
 Используйте стандартную библиотеку Python, если задачу можно решить без сторонней зависимости. Сохраняйте обратную совместимость CLI и схемы JSON в пределах серии версий. Изменения нормализации путей, обработки форматов и поведения при ошибках должны быть покрыты тестами.

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "command": "validate-inventory",
+  "artifact": {
+    "name": "old.zip",
+    "format": "zip",
+    "archive_bytes": 296,
+    "expanded_bytes": 12,
+    "file_count": 3
+  },
+  "valid": true
+}

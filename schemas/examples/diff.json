@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "command": "diff",
+  "before": {
+    "name": "old.zip",
+    "format": "zip",
+    "archive_bytes": 296,
+    "expanded_bytes": 12,
+    "file_count": 3
+  },
+  "after": {
+    "name": "new.zip",
+    "format": "zip",
+    "archive_bytes": 392,
+    "expanded_bytes": 16,
+    "file_count": 4
+  },
+  "delta_bytes": 4,
+  "archive_delta_bytes": 96,
+  "counts": {
+    "added": 2,
+    "removed": 1,
+    "modified": 1,
+    "mode": 0
+  },
+  "changes": [
+    {
+      "path": "a.txt",
+      "status": "modified",
+      "before": {
+        "path": "a.txt",
+        "size": 3,
+        "sha256": "cba06b5736faf67e54b07b561eae94395e774c517a7d910a54369e1263ccfbd4",
+        "executable": false
+      },
+      "after": {
+        "path": "a.txt",
+        "size": 3,
+        "sha256": "11507a0e2f5e69d5dfa40a62a1bd7b6ee57e6bcd85c67c9b8431b36fff21c437",
+        "executable": false
+      },
+      "delta_bytes": 0
+    },
+    {
+      "path": "assets/logo",
+      "status": "added",
+      "before": null,
+      "after": {
+        "path": "assets/logo",
+        "size": 5,
+        "sha256": "6105d6cc76af400325e94d588ce511be5bfdbb73b437dc51eca43917d7a43e3d",
+        "executable": false
+      },
+      "delta_bytes": 5
+    },
+    {
+      "path": "extra",
+      "status": "added",
+      "before": null,
+      "after": {
+        "path": "extra",
+        "size": 4,
+        "sha256": "0967115f2813a3541eaef77de9d9d5773f1c0c04314b0bbfe4ff3b3b1c55b5d5",
+        "executable": false
+      },
+      "delta_bytes": 4
+    },
+    {
+      "path": "src/logo",
+      "status": "removed",
+      "before": {
+        "path": "src/logo",
+        "size": 5,
+        "sha256": "6105d6cc76af400325e94d588ce511be5bfdbb73b437dc51eca43917d7a43e3d",
+        "executable": false
+      },
+      "after": null,
+      "delta_bytes": -5
+    }
+  ]
+}

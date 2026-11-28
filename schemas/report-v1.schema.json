@@ -1,0 +1,1271 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Onmaynec/packdelta/raw/v0.6.0/schemas/report-v1.schema.json",
+  "title": "JSON-отчёты Packdelta, версия схемы 1",
+  "description": "Структура отчётов CLI. Дополнительные поля разрешены; смысловые проверки выполняет Packdelta.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/inspectReport"
+    },
+    {
+      "$ref": "#/$defs/diffReport"
+    },
+    {
+      "$ref": "#/$defs/checkReport"
+    },
+    {
+      "$ref": "#/$defs/verifyWheelReport"
+    },
+    {
+      "$ref": "#/$defs/metadataReport"
+    },
+    {
+      "$ref": "#/$defs/metadataDiffReport"
+    },
+    {
+      "$ref": "#/$defs/duplicatesReport"
+    },
+    {
+      "$ref": "#/$defs/validateInventoryReport"
+    }
+  ],
+  "$defs": {
+    "artifact": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "enum": [
+            "directory",
+            "zip",
+            "tar"
+          ]
+        },
+        "archive_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expanded_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "name",
+        "format",
+        "archive_bytes",
+        "expanded_bytes",
+        "file_count"
+      ]
+    },
+    "entry": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "executable": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "size",
+        "sha256",
+        "executable"
+      ]
+    },
+    "inventory": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "format": {
+          "enum": [
+            "directory",
+            "zip",
+            "tar"
+          ]
+        },
+        "archive_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expanded_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/entry"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "format",
+        "archive_bytes",
+        "expanded_bytes",
+        "file_count",
+        "files"
+      ]
+    },
+    "selection": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scope": {
+          "const": "filtered"
+        },
+        "full": {
+          "type": "object",
+          "properties": {
+            "artifact": {
+              "$ref": "#/$defs/artifact"
+            }
+          },
+          "required": [
+            "artifact"
+          ]
+        }
+      },
+      "required": [
+        "include",
+        "exclude",
+        "scope",
+        "full"
+      ]
+    },
+    "diffSelection": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scope": {
+          "const": "filtered"
+        },
+        "full": {
+          "type": "object",
+          "properties": {
+            "before": {
+              "$ref": "#/$defs/artifact"
+            },
+            "after": {
+              "$ref": "#/$defs/artifact"
+            }
+          },
+          "required": [
+            "before",
+            "after"
+          ]
+        }
+      },
+      "required": [
+        "include",
+        "exclude",
+        "scope",
+        "full"
+      ]
+    },
+    "change": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "added",
+            "removed",
+            "modified",
+            "mode",
+            "renamed"
+          ]
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/entry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/entry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "delta_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "before",
+        "after",
+        "delta_bytes"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "added"
+            },
+            "before": {
+              "type": "null"
+            },
+            "after": {
+              "$ref": "#/$defs/entry"
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "removed"
+            },
+            "before": {
+              "$ref": "#/$defs/entry"
+            },
+            "after": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "modified"
+            },
+            "before": {
+              "$ref": "#/$defs/entry"
+            },
+            "after": {
+              "$ref": "#/$defs/entry"
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "mode"
+            },
+            "before": {
+              "$ref": "#/$defs/entry"
+            },
+            "after": {
+              "$ref": "#/$defs/entry"
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "renamed"
+            },
+            "before": {
+              "$ref": "#/$defs/entry"
+            },
+            "after": {
+              "$ref": "#/$defs/entry"
+            },
+            "delta_bytes": {
+              "const": 0
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after",
+            "delta_bytes"
+          ]
+        }
+      ]
+    },
+    "metadataCounts": {
+      "type": "object",
+      "properties": {
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "modified": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "added",
+        "removed",
+        "modified"
+      ]
+    },
+    "diffCounts": {
+      "type": "object",
+      "properties": {
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "modified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mode": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "renamed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "added",
+        "removed",
+        "modified",
+        "mode"
+      ]
+    },
+    "groupCounts": {
+      "type": "object",
+      "properties": {
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "modified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mode": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "renamed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "renamed_out": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "added",
+        "removed",
+        "modified",
+        "mode"
+      ],
+      "dependentRequired": {
+        "renamed": [
+          "renamed_out"
+        ],
+        "renamed_out": [
+          "renamed"
+        ]
+      }
+    },
+    "group": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "before_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "after_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "before_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "after_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "delta_bytes": {
+          "type": "integer"
+        },
+        "counts": {
+          "$ref": "#/$defs/groupCounts"
+        }
+      },
+      "required": [
+        "path",
+        "before_bytes",
+        "after_bytes",
+        "before_files",
+        "after_files",
+        "delta_bytes",
+        "counts"
+      ]
+    },
+    "finding": {
+      "type": "object",
+      "properties": {
+        "rule": {
+          "type": "string",
+          "minLength": 1
+        },
+        "path": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actual": {
+          "type": "integer"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "excess": {
+          "type": "integer"
+        },
+        "unit": {
+          "enum": [
+            "bytes",
+            "files"
+          ]
+        },
+        "baseline": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "pattern": {
+          "type": "string"
+        },
+        "extension": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule",
+        "path",
+        "message"
+      ],
+      "dependentRequired": {
+        "actual": [
+          "limit",
+          "excess",
+          "unit"
+        ],
+        "limit": [
+          "actual",
+          "excess",
+          "unit"
+        ],
+        "excess": [
+          "actual",
+          "limit",
+          "unit"
+        ],
+        "unit": [
+          "actual",
+          "limit",
+          "excess"
+        ]
+      }
+    },
+    "findingCounts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "npm": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "npm"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "private": {
+          "type": "boolean"
+        },
+        "dependencies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "devDependencies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "peerDependencies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "optionalDependencies": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "engines": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "name",
+        "version",
+        "license",
+        "private",
+        "dependencies",
+        "devDependencies",
+        "peerDependencies",
+        "optionalDependencies",
+        "engines"
+      ]
+    },
+    "wheel": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "wheel"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metadata_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "wheel_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requires_python": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license_expression": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "license": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requires_dist": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "provides_extra": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1
+        },
+        "root_is_purelib": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "path",
+        "name",
+        "version",
+        "metadata_version",
+        "wheel_version",
+        "requires_python",
+        "license_expression",
+        "license",
+        "requires_dist",
+        "provides_extra",
+        "tags",
+        "root_is_purelib"
+      ]
+    },
+    "metadataValue": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "metadataChange": {
+      "type": "object",
+      "properties": {
+        "section": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "added",
+            "removed",
+            "modified"
+          ]
+        },
+        "before": {
+          "$ref": "#/$defs/metadataValue"
+        },
+        "after": {
+          "$ref": "#/$defs/metadataValue"
+        }
+      },
+      "required": [
+        "section",
+        "name",
+        "status",
+        "before",
+        "after"
+      ]
+    },
+    "metadataSide": {
+      "type": "object",
+      "properties": {
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "artifact",
+        "name",
+        "version"
+      ]
+    },
+    "duplicateGroup": {
+      "type": "object",
+      "properties": {
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "paths": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "redundant_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "size",
+        "sha256",
+        "paths",
+        "file_count",
+        "redundant_bytes"
+      ]
+    },
+    "inspectReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "inspect"
+        },
+        "artifact": {
+          "$ref": "#/$defs/inventory"
+        },
+        "selection": {
+          "$ref": "#/$defs/selection"
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "artifact"
+      ]
+    },
+    "diffReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "diff"
+        },
+        "before": {
+          "$ref": "#/$defs/artifact"
+        },
+        "after": {
+          "$ref": "#/$defs/artifact"
+        },
+        "delta_bytes": {
+          "type": "integer"
+        },
+        "archive_delta_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/diffCounts"
+        },
+        "selection": {
+          "$ref": "#/$defs/diffSelection"
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "before",
+        "after",
+        "delta_bytes",
+        "archive_delta_bytes",
+        "counts"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "changes": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/change"
+              }
+            }
+          },
+          "required": [
+            "changes"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "detail"
+                ]
+              },
+              {
+                "required": [
+                  "group_depth"
+                ]
+              },
+              {
+                "required": [
+                  "groups"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "detail": {
+              "const": "summary"
+            }
+          },
+          "required": [
+            "detail"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "changes"
+                ]
+              },
+              {
+                "required": [
+                  "group_depth"
+                ]
+              },
+              {
+                "required": [
+                  "groups"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "detail": {
+              "const": "groups"
+            },
+            "group_depth": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "groups": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/group"
+              }
+            }
+          },
+          "required": [
+            "detail",
+            "group_depth",
+            "groups"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "changes"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "checkReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "check"
+        },
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "finding_counts": {
+          "$ref": "#/$defs/findingCounts"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "artifact",
+        "passed",
+        "finding_counts",
+        "findings"
+      ]
+    },
+    "verifyWheelReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "verify-wheel"
+        },
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "finding_counts": {
+          "$ref": "#/$defs/findingCounts"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/finding"
+          }
+        },
+        "record_rows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verified_files": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "artifact",
+        "passed",
+        "finding_counts",
+        "findings",
+        "record_rows",
+        "verified_files"
+      ]
+    },
+    "metadataReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "metadata"
+        },
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "package": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/npm"
+            },
+            {
+              "$ref": "#/$defs/wheel"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "artifact",
+        "package"
+      ]
+    },
+    "metadataDiffReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "metadata-diff"
+        },
+        "kind": {
+          "enum": [
+            "npm",
+            "wheel"
+          ]
+        },
+        "before": {
+          "$ref": "#/$defs/metadataSide"
+        },
+        "after": {
+          "$ref": "#/$defs/metadataSide"
+        },
+        "counts": {
+          "$ref": "#/$defs/metadataCounts"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/metadataChange"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "kind",
+        "before",
+        "after",
+        "counts",
+        "changes"
+      ]
+    },
+    "duplicatesReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "duplicates"
+        },
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "group_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duplicate_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "redundant_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/duplicateGroup"
+          }
+        },
+        "selection": {
+          "$ref": "#/$defs/selection"
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "artifact",
+        "group_count",
+        "duplicate_files",
+        "redundant_bytes",
+        "groups"
+      ]
+    },
+    "validateInventoryReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "validate-inventory"
+        },
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "valid": {
+          "const": true
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "artifact",
+        "valid"
+      ]
+    }
+  }
+}

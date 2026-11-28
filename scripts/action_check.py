@@ -21,7 +21,7 @@ def download(url, maximum):
 
 def fetch_app(version, fetch=download):
     if len(version) > 64 or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise ValueError("ожидается версия вида v0.5.0")
+        raise ValueError("ожидается версия вида v0.6.0")
     base = f"{RELEASES}/{version}"
     name = f"packdelta-{version[1:]}.pyz"
     sums = fetch(f"{base}/SHA256SUMS.txt", 64 * 1024).decode("ascii")
@@ -42,7 +42,7 @@ def run_check(env, fetch=download):
     artifact = env.get("PACKDELTA_ARTIFACT", "")
     if not artifact:
         raise ValueError("не указан путь к сборке")
-    version = env.get("PACKDELTA_VERSION", "v0.5.0")
+    version = env.get("PACKDELTA_VERSION", "v0.6.0")
     inventory = env.get("PACKDELTA_INVENTORY_OUTPUT", "")
     if inventory and any(c in inventory for c in ("\r", "\n")):
         raise ValueError("недопустимый путь файла списка")

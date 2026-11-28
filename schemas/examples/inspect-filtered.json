@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "command": "inspect",
+  "artifact": {
+    "name": "new.zip",
+    "format": "zip",
+    "archive_bytes": null,
+    "expanded_bytes": 5,
+    "file_count": 1,
+    "files": [
+      {
+        "path": "assets/logo",
+        "size": 5,
+        "sha256": "6105d6cc76af400325e94d588ce511be5bfdbb73b437dc51eca43917d7a43e3d",
+        "executable": false
+      }
+    ]
+  },
+  "selection": {
+    "include": [
+      "assets/**"
+    ],
+    "exclude": [],
+    "scope": "filtered",
+    "full": {
+      "artifact": {
+        "name": "new.zip",
+        "format": "zip",
+        "archive_bytes": 392,
+        "expanded_bytes": 16,
+        "file_count": 4
+      }
+    }
+  }
+}
