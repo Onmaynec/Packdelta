@@ -1,6 +1,6 @@
 import argparse
 import sys
-from dataclasses import asdict
+from collections import Counter
 from pathlib import Path
 
 from . import __version__
@@ -82,6 +82,12 @@ def parser():
     metadata.add_argument("artifact")
     metadata.add_argument("--kind", choices=("auto", "npm", "wheel"), default="auto")
     common(metadata)
+    metadiff = commands.add_parser("metadata-diff", help="compare declared metadata of two packages")
+    metadiff.add_argument("before")
+    metadiff.add_argument("after")
+    metadiff.add_argument("--kind", choices=("auto", "npm", "wheel"), default="auto")
+    metadiff.add_argument("--fail-on-change", action="store_true")
+    common(metadiff)
     return root
 
 
@@ -95,6 +101,21 @@ def execute(args):
 
         inventory, package = inspect_metadata(args.artifact, kind=args.kind, limits=limits, progress=progress("artifact"))
         return {"schema_version": 1, "command": "metadata", "artifact": summary(inventory), "package": package}, 0
+    if args.command == "metadata-diff":
+        from .metadata import inspect_metadata
+        from .metadata_diff import compare_metadata
+
+        old_inventory, old_package = inspect_metadata(args.before, kind=args.kind, limits=limits,
+                                                     progress=progress("before"))
+        new_inventory, new_package = inspect_metadata(args.after, kind=args.kind, limits=limits,
+                                                     progress=progress("after"))
+        details = compare_metadata(old_package, new_package)
+        return {
+            "schema_version": 1, "command": "metadata-diff", "kind": old_package["kind"],
+            "before": {"artifact": summary(old_inventory), "name": old_package["name"], "version": old_package["version"]},
+            "after": {"artifact": summary(new_inventory), "name": new_package["name"], "version": new_package["version"]},
+            **details,
+        }, int(bool(details["changes"] and args.fail_on_change))
     if args.command == "inspect":
         selection = Selection.from_args(args)
         full = scan(args.artifact, limits=limits, strip=args.strip_components, progress=progress('artifact'))
@@ -134,7 +155,8 @@ def execute(args):
         "command": "check",
         "artifact": summary(current),
         "passed": not findings,
-        "findings": [asdict(finding) for finding in findings],
+        "finding_counts": dict(sorted(Counter(finding.rule for finding in findings).items())),
+        "findings": [finding.data() for finding in findings],
     }, int(bool(findings))
 
 

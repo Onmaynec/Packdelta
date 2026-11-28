@@ -74,3 +74,19 @@ class Finding:
     rule: str
     path: str | None
     message: str
+    actual: int | None = None
+    limit: int | None = None
+    unit: str | None = None
+    baseline: int | None = None
+    pattern: str | None = None
+    extension: str | None = None
+
+    def data(self):
+        result = {"rule": self.rule, "path": self.path, "message": self.message}
+        for key in ("actual", "limit", "unit", "baseline", "pattern", "extension"):
+            value = getattr(self, key)
+            if value is not None:
+                result[key] = value
+        if self.actual is not None and self.limit is not None:
+            result["excess"] = self.actual - self.limit
+        return result

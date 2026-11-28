@@ -59,6 +59,7 @@ jobs:
           python *.pyz --version
           packdelta check *.whl
           python *.pyz metadata *.whl --format json
+          python *.pyz metadata-diff *.whl *.whl --fail-on-change --format json
           packdelta check *.pyz
       - uses: actions/upload-artifact@v4
         with:
@@ -122,6 +123,7 @@ jobs:
         run: |
           mkdir -p sample
           printf 'Packdelta\n' > sample/README.md
+          printf '%s\n' '{"path_budgets":[{"pattern":"**","max_expanded_bytes":0}]}' > strict-policy.json
       - name: Проверить через опубликованный zipapp
         id: check
         uses: ./
@@ -135,3 +137,20 @@ jobs:
         run: |
           test "$PASSED" = true
           test "$EXIT_CODE" = 0
+      - name: Проверить отклонение сборки политикой
+        id: reject
+        uses: ./
+        continue-on-error: true
+        with:
+          artifact: sample
+          policy: strict-policy.json
+      - name: Проверить код отказа
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.reject.outcome }}
+          PASSED: ${{ steps.reject.outputs.passed }}
+          EXIT_CODE: ${{ steps.reject.outputs.exit-code }}
+        run: |
+          test "$OUTCOME" = failure
+          test "$PASSED" = false
+          test "$EXIT_CODE" = 1

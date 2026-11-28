@@ -22,6 +22,30 @@ SENSITIVE = (
 EXAMPLES = ("**/.env.example", "**/.env.sample", "**/.env.template")
 
 
+def byte_limit(key, value):
+    if type(value) is not int or value < 0:
+        raise PackError(f"{key} must be a non-negative integer in bytes")
+
+
+@dataclass(frozen=True)
+class PathBudget:
+    pattern: str
+    max_expanded_bytes: int | None = None
+    max_growth_bytes: int | None = None
+
+    @classmethod
+    def parse(cls, value):
+        if not isinstance(value, dict) or set(value) - {"pattern", "max_expanded_bytes", "max_growth_bytes"}:
+            raise PackError("invalid path_budgets entry")
+        if "pattern" not in value or not ({"max_expanded_bytes", "max_growth_bytes"} & value.keys()):
+            raise PackError("each path budget requires a pattern and at least one limit")
+        validate_pattern(value["pattern"])
+        for key in ("max_expanded_bytes", "max_growth_bytes"):
+            if key in value:
+                byte_limit(key, value[key])
+        return cls(**value)
+
+
 @dataclass(frozen=True)
 class Policy:
     max_expanded_bytes: int | None = None
@@ -32,6 +56,8 @@ class Policy:
     forbid: tuple[str, ...] = ()
     allow_sensitive: tuple[str, ...] = ()
     deny_sensitive_paths: bool = True
+    path_budgets: tuple[PathBudget, ...] = ()
+    deny_new_extensions: bool = False
 
     @classmethod
     def load(cls, path):
@@ -49,9 +75,9 @@ class Policy:
         if unknown:
             raise PackError(f"unknown policy field: {sorted(unknown)[0]!r}")
         for key, value in data.items():
-            if key.startswith("max_") and (type(value) is not int or value < 0):
-                raise PackError(f"{key} must be a non-negative integer in bytes")
-            if key == "deny_sensitive_paths" and type(value) is not bool:
+            if key.startswith("max_"):
+                byte_limit(key, value)
+            if key in ("deny_sensitive_paths", "deny_new_extensions") and type(value) is not bool:
                 raise PackError(f"{key} must be a boolean")
             if key in ("require", "forbid", "allow_sensitive"):
                 if not isinstance(value, list) or len(value) > 100:
@@ -59,6 +85,13 @@ class Policy:
                 for pattern in value:
                     validate_pattern(pattern)
                 data[key] = tuple(value)
+            if key == "path_budgets":
+                if not isinstance(value, list) or len(value) > 100:
+                    raise PackError("path_budgets must be an array of at most 100 entries")
+                budgets = tuple(PathBudget.parse(item) for item in value)
+                if len({budget.pattern for budget in budgets}) != len(budgets):
+                    raise PackError("duplicate path budget pattern")
+                data[key] = budgets
         return cls(**data)
 
 
@@ -71,28 +104,81 @@ def unique_keys(items):
     return result
 
 
+def numeric_finding(rule, actual, maximum, *, path=None, pattern=None, baseline=None):
+    return Finding(
+        rule, path, f"{actual} bytes exceeds {maximum} bytes; over by {actual - maximum} bytes",
+        actual=actual, limit=maximum, unit="bytes", baseline=baseline, pattern=pattern,
+    )
+
+
+def matching_bytes(inventory, pattern):
+    return sum(entry.size for entry in inventory.files if matches(entry.path, pattern))
+
+
+def extension(path):
+    name = path.rsplit("/", 1)[-1].lstrip(".")
+    _, separator, suffix = name.rpartition(".")
+    return "." + suffix.casefold() if separator and suffix else ""
+
+
+def new_extensions(inventory, baseline):
+    known = {extension(entry.path) for entry in baseline.files}
+    introduced = {}
+    for entry in inventory.files:
+        suffix = extension(entry.path)
+        if suffix not in known:
+            if suffix not in introduced:
+                introduced[suffix] = [entry.path, 0]
+            introduced[suffix][1] += 1
+    for suffix, (path, count) in sorted(introduced.items()):
+        label = repr(suffix) if suffix else "extensionless files"
+        yield Finding("new_extension", path, f"new extension {label}: {count} file(s)",
+                      actual=count, limit=0, unit="files", extension=suffix)
+
+
 def check(inventory, policy, baseline=None):
-    if policy.max_growth_bytes is not None and baseline is None:
-        raise PackError("max_growth_bytes requires --baseline")
+    if baseline is None:
+        if policy.max_growth_bytes is not None:
+            raise PackError("max_growth_bytes requires --baseline")
+        if any(budget.max_growth_bytes is not None for budget in policy.path_budgets):
+            raise PackError("path max_growth_bytes requires --baseline")
+        if policy.deny_new_extensions:
+            raise PackError("deny_new_extensions requires --baseline")
     if policy.max_archive_bytes is not None and inventory.archive_bytes is None:
         raise PackError("max_archive_bytes requires an archive input")
     findings = []
+    baseline_bytes = baseline.bytes if baseline is not None else None
     budgets = (
-        ("max_expanded_bytes", inventory.bytes, policy.max_expanded_bytes),
-        ("max_archive_bytes", inventory.archive_bytes, policy.max_archive_bytes),
-        ("max_growth_bytes", inventory.bytes - baseline.bytes if baseline else None, policy.max_growth_bytes),
+        ("max_expanded_bytes", inventory.bytes, policy.max_expanded_bytes, None),
+        ("max_archive_bytes", inventory.archive_bytes, policy.max_archive_bytes, None),
+        ("max_growth_bytes", inventory.bytes - baseline_bytes if baseline is not None else None,
+         policy.max_growth_bytes, baseline_bytes),
     )
-    for rule, actual, maximum in budgets:
+    for rule, actual, maximum, previous in budgets:
         if maximum is not None and actual > maximum:
-            findings.append(Finding(rule, None, f"{actual} bytes exceeds {maximum} bytes"))
+            findings.append(numeric_finding(rule, actual, maximum, baseline=previous))
+    for budget in policy.path_budgets:
+        current = matching_bytes(inventory, budget.pattern)
+        maximum = budget.max_expanded_bytes
+        if maximum is not None and current > maximum:
+            findings.append(numeric_finding("path_max_expanded_bytes", current, maximum, pattern=budget.pattern))
+        maximum = budget.max_growth_bytes
+        if maximum is not None:
+            previous = matching_bytes(baseline, budget.pattern)
+            growth = current - previous
+            if growth > maximum:
+                findings.append(numeric_finding("path_max_growth_bytes", growth, maximum,
+                                                pattern=budget.pattern, baseline=previous))
+    if policy.deny_new_extensions:
+        findings.extend(new_extensions(inventory, baseline))
     required = set(policy.require)
     for entry in inventory.files:
         path = entry.path
         if policy.max_file_bytes is not None and entry.size > policy.max_file_bytes:
-            findings.append(Finding("max_file_bytes", path, f"{entry.size} bytes exceeds {policy.max_file_bytes} bytes"))
+            findings.append(numeric_finding("max_file_bytes", entry.size, policy.max_file_bytes, path=path))
         for pattern in policy.forbid:
             if matches(path, pattern):
-                findings.append(Finding("forbid", path, f"matches {pattern!r}"))
+                findings.append(Finding("forbid", path, f"matches {pattern!r}", pattern=pattern))
         if policy.deny_sensitive_paths:
             folded = path.casefold()
             if (
@@ -103,5 +189,5 @@ def check(inventory, policy, baseline=None):
                 findings.append(Finding("sensitive_path", path, "possible private configuration or key file"))
         required = {pattern for pattern in required if not matches(path, pattern)}
     for pattern in sorted(required):
-        findings.append(Finding("require", None, f"no file matches {pattern!r}"))
+        findings.append(Finding("require", None, f"no file matches {pattern!r}", pattern=pattern))
     return findings

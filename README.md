@@ -22,16 +22,16 @@ Packdelta проверяет готовую сборку, которую пол�
 
 ## Установка
 
-Скачайте переносимый файл `packdelta-0.3.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
+Скачайте переносимый файл `packdelta-0.4.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
 
 ```sh
-python packdelta-0.3.0.pyz --help
+python packdelta-0.4.0.pyz --help
 ```
 
 Можно также установить готовый wheel-пакет:
 
 ```sh
-python -m pip install packdelta-0.3.0-py3-none-any.whl
+python -m pip install packdelta-0.4.0-py3-none-any.whl
 packdelta --version
 ```
 
@@ -101,6 +101,15 @@ packdelta metadata my_package-1.0.0-py3-none-any.whl --format json
 
 Для npm доступны зависимости, лицензия и требования к среде; для wheel — имя, версия, требования Python, зависимости с маркерами и теги совместимости. Пакеты не устанавливаются, исходный код и скрипты не запускаются. Команда читает только выбранные поля манифеста. [Поля и ограничения](docs/metadata.md).
 
+Чтобы проверить изменения зависимостей и требований между двумя релизами:
+
+```sh
+packdelta metadata-diff app-1.0.0.tgz app-1.1.0.tgz
+packdelta metadata-diff old.whl new.whl --format markdown --fail-on-change
+```
+
+Различия обнаруживаются по объявленным значениям, без разрешения зависимостей или вычисления диапазонов версий. При сравнении wheel требования одного дистрибутива с разными маркерами не теряются.
+
 ## Проверки в CI
 
 По умолчанию команда `check` обнаруживает ряд подозрительных имён файлов, в том числе `.env`, `.npmrc`, имена закрытых ключей и содержимое `.git`. Для дополнительных требований добавьте в репозиторий файл политики:
@@ -122,14 +131,30 @@ packdelta check dist/app.zip --policy release-policy.json
 
 Для npm-пакетов сначала выполните `npm pack` и передайте полученный архив `.tgz` в Packdelta. Если правила содержат пути относительно корня пакета, используйте `--strip-components 1` для удаления внешнего каталога `package/`.
 
-Все параметры, синтаксис шаблонов и примеры приведены в [справочнике политик](docs/policy.md).
+С версии 0.4 можно ограничивать рост отдельных каталогов или типов файлов:
+
+```json
+{
+  "path_budgets": [
+    {"pattern": "assets/**", "max_expanded_bytes": 10485760, "max_growth_bytes": 1048576},
+    {"pattern": "**/*.js", "max_growth_bytes": 262144}
+  ],
+  "deny_new_extensions": true
+}
+```
+
+```sh
+packdelta check dist/app.zip --baseline previous.json --policy release-policy.json
+```
+
+В отчёте о превышении видны фактическое значение, лимит и величина превышения. Все параметры, синтаксис шаблонов и примеры приведены в [справочнике политик](docs/policy.md).
 
 ### GitHub Actions
 
 Добавьте шаг после сборки артефакта:
 
 ```yaml
-- uses: Onmaynec/packdelta@v0.3.0
+- uses: Onmaynec/packdelta@v0.4.0
   with:
     artifact: dist/app.zip
     policy: release-policy.json
@@ -147,7 +172,7 @@ packdelta check dist/app.zip --format markdown >> "$GITHUB_STEP_SUMMARY"
 packdelta inspect dist/app.zip --format json > inventory.json
 ```
 
-Текстовые, Markdown- и HTML-отчёты по умолчанию содержат до 50 строк. Используйте `--limit 200`, чтобы увеличить число строк. JSON содержит полный результат выбранной области и режима отчёта, а также поле `schema_version`. При фильтрации появляется поле `selection` со сведениями о полной сборке. В обычных отчётах содержимое файлов не выводится; команда `metadata` возвращает выбранные поля манифестов.
+Текстовые, Markdown- и HTML-отчёты по умолчанию содержат до 50 строк. Используйте `--limit 200`, чтобы увеличить число строк. JSON содержит полный результат выбранной области и режима отчёта, а также поле `schema_version`. При фильтрации появляется поле `selection` со сведениями о полной сборке. В обычных отчётах содержимое файлов не выводится; команды `metadata` и `metadata-diff` возвращают выбранные поля манифестов.
 
 ## Поддерживаемые форматы
 
@@ -158,14 +183,14 @@ packdelta inspect dist/app.zip --format json > inventory.json
 | TAR | .tar, .tar.gz, .tgz, .tar.bz2, .tbz2, .tar.xz, .txz |
 | Сохранённый список файлов | .json (только для `diff` и `check --baseline`) |
 
-Команды `inspect`, `diff` и `check` рассматривают сборки как контейнеры файлов. Команда `metadata` дополнительно распознаёт npm и wheel. Утилита не анализирует исполняемые файлы и вложенные архивы.
+Команды `inspect`, `diff` и `check` рассматривают сборки как контейнеры файлов. Команды `metadata` и `metadata-diff` дополнительно распознают npm и wheel. Утилита не анализирует исполняемые файлы и вложенные архивы.
 
 ## Коды завершения
 
 | Код | Значение |
 | --- | --- |
 | 0 | Сканирование завершено, проверка пройдена |
-| 1 | Нарушение политики или наличие различий при `diff --fail-on-change` |
+| 1 | Нарушение политики или наличие различий при `diff --fail-on-change` или `metadata-diff --fail-on-change` |
 | 2 | Ошибка использования, недоступный источник, некорректный архив или превышение лимита сканирования |
 | 130 | Выполнение прервано |
 

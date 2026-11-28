@@ -47,6 +47,12 @@ def summary(data):
             expanded,
             f"{counts['added']} added · {counts['removed']} removed · {counts['modified']} modified · {counts['mode']} mode",
         )
+    if kind == "metadata-diff":
+        before, after = data["before"], data["after"]
+        counts = data["counts"]
+        return (f"{display(before['name'])} {display(before['version'])} → {display(after['name'])} {display(after['version'])}",
+                f"{data['kind']} metadata",
+                f"{counts['added']} added · {counts['removed']} removed · {counts['modified']} modified")
     if kind == "metadata":
         package = data["package"]
         return (display(data["artifact"]["name"]), f"{display(package['name'])} {display(package['version'])}",
@@ -76,6 +82,14 @@ def metadata_rows(package):
                 yield display(key), "—", display(detail)
         else:
             yield display(key), "—", display(value)
+
+
+def metadata_value(value):
+    if value is None:
+        return "—"
+    if isinstance(value, (list, bool)):
+        return display(json.dumps(value, ensure_ascii=False))
+    return display(value)
 
 
 def table_data(data, limit=None):
@@ -110,12 +124,17 @@ def table_data(data, limit=None):
             for c in items
         ]
         return headers, rows, len(changes)
+    if command == "metadata-diff":
+        changes = data["changes"]
+        rows = [(c["status"], display(c["section"]), display(c["name"]),
+                 metadata_value(c["before"]), metadata_value(c["after"])) for c in changes[:limit]]
+        return ("Change", "Section", "Name", "Before", "After"), rows, len(changes)
     if command == "metadata":
         rows = list(metadata_rows(data["package"]))
         return ("Field", "Name", "Value"), rows[:limit], len(rows)
     headers = ("Rule", "Path", "Detail")
     findings = data["findings"]
-    rows = [(f["rule"], display(f["path"] or "—"), display(f["message"])) for f in findings[:limit]]
+    rows = [(f["rule"], display(f["path"] or f.get("pattern") or "—"), display(f["message"])) for f in findings[:limit]]
     return headers, rows, len(findings)
 
 
@@ -125,6 +144,10 @@ def report_note(data):
         notes.append("Summary only. Individual changes omitted.")
     elif data.get("detail") == "groups":
         notes.append(f"Grouped by directory (depth {data['group_depth']}). Only directories with changes are shown.")
+    if data["command"] == "check":
+        counts = data.get("finding_counts", {})
+        if counts:
+            notes.append("Findings by rule: " + "; ".join(f"{rule}: {count}" for rule, count in counts.items()) + ".")
     note = selection_note(data)
     if note:
         notes.append(note)
@@ -152,11 +175,11 @@ def text_report(data, limit):
     if note:
         lines.extend([note, ""])
     if rows:
-        widths = [max(len(header), *(len(row[i]) for row in rows)) for i, header in enumerate(headers[:-1])]
+        widths = [min(80, max(len(header), *(len(row[i]) for row in rows))) for i, header in enumerate(headers[:-1])]
         for row in [headers, *rows]:
             lines.append("  ".join([*(value.ljust(width) for value, width in zip(row[:-1], widths)), row[-1]]))
     elif data.get("detail") != "summary":
-        lines.append("No entries." if data["command"] in ("inspect", "metadata") else "No changes." if data["command"] == "diff" else "All checks passed.")
+        lines.append("No entries." if data["command"] in ("inspect", "metadata") else "No changes." if data["command"] in ("diff", "metadata-diff") else "All checks passed.")
     if total > len(rows):
         lines.append(f"\n{total - len(rows):,} more; increase --limit or use --format json.")
     return "\n".join(lines)
@@ -178,7 +201,7 @@ def markdown_report(data, limit):
         lines.extend(["| " + " | ".join(headers) + " |", "| " + " | ".join("---" for _ in headers) + " |"])
         lines.extend("| " + " | ".join(markdown_cell(value) for value in row) + " |" for row in rows)
     if total > len(rows):
-        lines.extend(["", f"{total - len(rows)} more entries omitted."])
+        lines.extend(["", f"Showing {len(rows)} of {total} entries; {total - len(rows)} more entries omitted."])
     return "\n".join(lines)
 
 
@@ -194,7 +217,7 @@ def html_report(data, limit):
     note = report_note(data)
     note_html = f'<p class="muted">{esc(note)}</p>' if note else ""
     table_html = f'<div class="scroll"><table><thead><tr>{headings}</tr></thead><tbody>{body}</tbody></table></div>' if headers else ""
-    content_note = "Selected metadata fields" if data["command"] == "metadata" else "No file contents included"
+    content_note = "Selected metadata fields" if data["command"] in ("metadata", "metadata-diff") else "No file contents included"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark"><title>Packdelta / {esc(data['command'])}</title>

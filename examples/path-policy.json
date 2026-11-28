@@ -1,0 +1,14 @@
+{
+  "path_budgets": [
+    {
+      "pattern": "assets/**",
+      "max_expanded_bytes": 10485760,
+      "max_growth_bytes": 1048576
+    },
+    {
+      "pattern": "**/*.js",
+      "max_growth_bytes": 262144
+    }
+  ],
+  "deny_new_extensions": true
+}

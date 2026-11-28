@@ -141,12 +141,12 @@ class ActionTests(unittest.TestCase):
         data = b"app"
         digest = hashlib.sha256(data).hexdigest()
         def fetch(url, maximum):
-            return f"{digest}  packdelta-0.3.0.pyz\n".encode() if url.endswith(".txt") else data
-        self.assertEqual(fetch_app("v0.3.0", fetch), data)
+            return f"{digest}  packdelta-0.4.0.pyz\n".encode() if url.endswith(".txt") else data
+        self.assertEqual(fetch_app("v0.4.0", fetch), data)
         with self.assertRaises(ValueError):
-            fetch_app("../v0.3.0", lambda *args: self.fail("unexpected request"))
+            fetch_app("../v0.4.0", lambda *args: self.fail("unexpected request"))
         with self.assertRaises(ValueError):
-            fetch_app("v0.3.0", lambda url, limit: b"0" * 64 + b"  packdelta-0.3.0.pyz\n")
+            fetch_app("v0.4.0", lambda url, limit: b"0" * 64 + b"  packdelta-0.4.0.pyz\n")
 
     def test_action_runs_real_zipapp(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -160,7 +160,7 @@ class ActionTests(unittest.TestCase):
             data = app.read_bytes()
             digest = hashlib.sha256(data).hexdigest()
             def fetch(url, maximum):
-                return f"{digest}  packdelta-0.3.0.pyz\n".encode() if url.endswith(".txt") else data
+                return f"{digest}  packdelta-0.4.0.pyz\n".encode() if url.endswith(".txt") else data
             artifact = root / "artifact.zip"
             with ZipFile(artifact, "w") as archive:
                 archive.writestr("README.md", "hello")
@@ -171,11 +171,13 @@ class ActionTests(unittest.TestCase):
             self.assertEqual(output.read_text(), "passed=true\nexit-code=0\n")
             self.assertIn("Packdelta / check", summary.read_text(encoding="utf-8"))
             policy = root / "policy with spaces.json"
-            policy.write_text('{"require": ["LICENSE"]}', encoding="utf-8")
+            policy.write_text('{"require": ["LICENSE"], "path_budgets": [{"pattern": "**", "max_expanded_bytes": 1}]}', encoding="utf-8")
             env["PACKDELTA_POLICY"] = str(policy)
             with redirect_stdout(io.StringIO()):
                 self.assertEqual(action_main(env, fetch), 1)
             self.assertTrue(output.read_text().endswith("passed=false\nexit-code=1\n"))
+            self.assertIn("over by 4 bytes", summary.read_text(encoding="utf-8"))
+            self.assertIn("2 policy findings", summary.read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":
