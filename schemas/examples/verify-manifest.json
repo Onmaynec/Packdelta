@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "command": "verify-manifest",
+  "file_count": 2,
+  "scope_count": 2,
+  "total_bytes": 11,
+  "verified_files": 2,
+  "passed": true,
+  "finding_counts": {},
+  "findings": []
+}

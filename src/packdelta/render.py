@@ -48,6 +48,16 @@ def summary(data):
             f"{counts['added']} added · {counts['removed']} removed · {counts['modified']} modified · {counts['mode']} mode"
             + (f" · {counts['renamed']} renamed" if "renamed" in counts else ""),
         )
+    if kind == "compression":
+        artifact = data["artifact"]
+        ratio = "n/a" if data["ratio"] is None else f"{data['ratio']:.1%}"
+        return (display(artifact["name"]), f"{size(data['compressed_bytes'])} compressed file data",
+                f"{size(artifact['expanded_bytes'])} expanded · {ratio} ratio · {size(data['non_file_bytes'])} other archive bytes")
+    if kind == "manifest":
+        return ("SHA-256 manifest", f"{data['file_count']:,} files", f"{size(data['total_bytes'])} total")
+    if kind == "verify-manifest":
+        return ("SHA-256 manifest", "PASS" if data["passed"] else "FAIL",
+                f"{data['verified_files']:,} / {data['file_count']:,} verified · {len(data['findings'])} findings")
     if kind == "duplicates":
         return (display(data["artifact"]["name"]), f"{data['group_count']:,} duplicate groups",
                 f"{data['duplicate_files']:,} redundant copies · {size(data['redundant_bytes'])} logical bytes")
@@ -134,6 +144,17 @@ def table_data(data, limit=None):
             for c in items
         ]
         return headers, rows, len(changes)
+    if command == "compression":
+        entries = data.get("files", [])
+        items = entries[:limit]
+        rows = [(size(e["expanded_bytes"]), size(e["compressed_bytes"]),
+                 "—" if e["ratio"] is None else f"{e['ratio']:.1%}", str(e["method"]), display(e["path"]))
+                for e in items]
+        return ("Expanded", "Compressed", "Ratio", "Method", "Path") if "files" in data else (), rows, len(entries)
+    if command == "manifest":
+        entries = data["files"]
+        rows = [(size(e["size"]), e["sha256"], display(e["path"])) for e in entries[:limit]]
+        return ("Bytes", "SHA-256", "Path"), rows, len(entries)
     if command == "duplicates":
         groups = data["groups"]
         rows = []
@@ -160,6 +181,34 @@ def table_data(data, limit=None):
     return headers, rows, len(findings)
 
 
+def packing_table(data, limit):
+    packing = data["compression"]
+    if data.get("detail") == "summary":
+        return (), [], 0
+    if data.get("detail") == "groups":
+        groups = packing["groups"]
+        items = smallest(groups, limit, key=lambda g: (-abs(g["delta_bytes"]), g["path"]))
+        rows = [(size(g["before_bytes"]), size(g["after_bytes"]), signed(g["delta_bytes"]),
+                 str(g["counts"]["repacked"]), display(g["path"])) for g in items]
+        return ("Compressed before", "Compressed after", "Delta", "Repacked", "Directory"), rows, len(groups)
+    changes = packing["changes"]
+    items = smallest(changes, limit, key=lambda c: (-abs(c["delta_bytes"]), c["path"]))
+    rows = [(c["status"], size(c["before"]["compressed_bytes"]) if c["before"] else "—",
+             size(c["after"]["compressed_bytes"]) if c["after"] else "—", signed(c["delta_bytes"]),
+             f"{c['before']['method'] if c['before'] else '—'} → {c['after']['method'] if c['after'] else '—'}",
+             display(c["path"])) for c in items]
+    return ("Packing change", "Compressed before", "Compressed after", "Delta", "Method", "Path"), rows, len(changes)
+
+
+def report_tables(data, limit):
+    primary = table_data(data, limit)
+    if "compression" in data and data["command"] == "diff":
+        if data.get("detail") == "summary":
+            return []
+        return [("Content changes", primary), ("ZIP packing changes", packing_table(data, limit))]
+    return [(None, primary)]
+
+
 def report_note(data):
     notes = []
     if data.get("detail") == "summary":
@@ -170,7 +219,17 @@ def report_note(data):
         notes.append("Moves across groups count in both source and destination rows.")
     if data["command"] == "validate-inventory":
         notes.append("Inventory structure is valid; contents are not authenticated.")
-    if data["command"] in ("check", "verify-wheel"):
+    if data["command"] == "diff" and "compression" in data:
+        packing = data["compression"]
+        counts = packing["counts"]
+        notes.append(f"Compressed file data: {signed(packing['delta_bytes'])}; "
+                     + f"{counts['repacked']} repacked with unchanged contents; "
+                     + f"other archive bytes: {signed(packing['non_file_delta_bytes']) if packing['non_file_delta_bytes'] is not None else 'n/a'}.")
+    if data["command"] == "compression":
+        notes.append("Compressed sizes describe ZIP file entries; other bytes include headers, directory entries and archive metadata.")
+    if data["command"] in ("manifest", "verify-manifest"):
+        notes.append("Checksums verify file integrity, not publisher identity.")
+    if data["command"] in ("check", "verify-wheel", "verify-manifest"):
         counts = data.get("finding_counts", {})
         if counts:
             notes.append("Findings by rule: " + "; ".join(f"{rule}: {count}" for rule, count in counts.items()) + ".")
@@ -185,7 +244,7 @@ def selection_note(data):
     if selection is None:
         return None
     full = selection["full"]
-    if data["command"] in ("inspect", "duplicates"):
+    if data["command"] in ("inspect", "duplicates", "compression"):
         total = full["artifact"]
         return f"Filtered report. Full artifact: {total['file_count']:,} files, {size(total['expanded_bytes'])}."
     before, after = full["before"], full["after"]
@@ -195,22 +254,26 @@ def selection_note(data):
 
 def text_report(data, limit):
     first, second, third = summary(data)
-    headers, rows, total = table_data(data, limit)
     lines = [f"packdelta {data['command']}", "", first, f"{second}  |  {third}", ""]
     note = report_note(data)
     if note:
         lines.extend([note, ""])
-    if rows:
-        widths = [min(80, max(len(header), *(len(row[i]) for row in rows))) for i, header in enumerate(headers[:-1])]
-        for row in [headers, *rows]:
-            lines.append("  ".join([*(value.ljust(width) for value, width in zip(row[:-1], widths)), row[-1]]))
-    elif data.get("detail") != "summary" and data["command"] != "validate-inventory":
-        if data["command"] == "duplicates":
-            lines.append("No duplicate groups.")
-        else:
-            lines.append("No entries." if data["command"] in ("inspect", "metadata") else "No changes." if data["command"] in ("diff", "metadata-diff") else "All checks passed.")
-    if total > len(rows):
-        lines.append(f"\n{total - len(rows):,} more; increase --limit or use --format json.")
+    for title, (headers, rows, total) in report_tables(data, limit):
+        if title:
+            lines.extend([title, ""])
+        if rows:
+            widths = [min(80, max(len(header), *(len(row[i]) for row in rows))) for i, header in enumerate(headers[:-1])]
+            for row in [headers, *rows]:
+                lines.append("  ".join([*(value.ljust(width) for value, width in zip(row[:-1], widths)), row[-1]]))
+        elif data.get("detail") != "summary" and data["command"] != "validate-inventory":
+            if data["command"] == "duplicates":
+                lines.append("No duplicate groups.")
+            else:
+                lines.append("No entries." if data["command"] in ("inspect", "metadata", "compression", "manifest") else "No changes." if data["command"] in ("diff", "metadata-diff") else "All checks passed.")
+        if total > len(rows):
+            lines.append(f"\n{total - len(rows):,} more; increase --limit or use --format json.")
+        if title:
+            lines.append("")
     return "\n".join(lines)
 
 
@@ -221,31 +284,45 @@ def markdown_cell(value):
 
 def markdown_report(data, limit):
     first, second, third = summary(data)
-    headers, rows, total = table_data(data, limit)
     lines = [f"## Packdelta / {data['command']}", "", markdown_cell(first), "", f"**{markdown_cell(second)}** · {markdown_cell(third)}", ""]
     note = report_note(data)
     if note:
         lines.extend([markdown_cell(note), ""])
-    if rows:
-        lines.extend(["| " + " | ".join(headers) + " |", "| " + " | ".join("---" for _ in headers) + " |"])
-        lines.extend("| " + " | ".join(markdown_cell(value) for value in row) + " |" for row in rows)
-    if total > len(rows):
-        lines.extend(["", f"Showing {len(rows)} of {total} entries; {total - len(rows)} more entries omitted."])
+    for title, (headers, rows, total) in report_tables(data, limit):
+        if title:
+            lines.extend([f"### {title}", ""])
+        if rows:
+            lines.extend(["| " + " | ".join(headers) + " |", "| " + " | ".join("---" for _ in headers) + " |"])
+            lines.extend("| " + " | ".join(markdown_cell(value) for value in row) + " |" for row in rows)
+        elif title:
+            lines.append("No changes.")
+        if total > len(rows):
+            lines.extend(["", f"Showing {len(rows)} of {total} entries; {total - len(rows)} more entries omitted."])
+        if title:
+            lines.append("")
     return "\n".join(lines)
 
 
 def html_report(data, limit):
     esc = html.escape
     first, second, third = summary(data)
-    headers, rows, total = table_data(data, limit)
-    headings = "".join(f"<th>{esc(value)}</th>" for value in headers)
-    body = "".join(
-        "<tr>" + "".join(f"<td>{esc(value)}</td>" for value in row) + "</tr>" for row in rows
-    )
-    more = "Summary only" if data.get("detail") == "summary" or data["command"] == "validate-inventory" else f"{len(rows):,} / {total:,} entries"
+    table_parts = []
+    shown = total = 0
+    for title, (headers, rows, count) in report_tables(data, limit):
+        shown += len(rows)
+        total += count
+        if title:
+            table_parts.append(f"<h2>{esc(title)}</h2>")
+        if headers:
+            headings = "".join(f"<th>{esc(value)}</th>" for value in headers)
+            body = "".join("<tr>" + "".join(f"<td>{esc(value)}</td>" for value in row) + "</tr>" for row in rows)
+            table_parts.append(f'<div class="scroll"><table><thead><tr>{headings}</tr></thead><tbody>{body}</tbody></table></div>')
+        if title and not rows:
+            table_parts.append("<p>No changes.</p>")
+    more = "Summary only" if data.get("detail") == "summary" or data["command"] == "validate-inventory" else f"{shown:,} / {total:,} entries"
     note = report_note(data)
     note_html = f'<p class="muted">{esc(note)}</p>' if note else ""
-    table_html = f'<div class="scroll"><table><thead><tr>{headings}</tr></thead><tbody>{body}</tbody></table></div>' if headers else ""
+    table_html = "".join(table_parts)
     content_note = "Selected metadata fields" if data["command"] in ("metadata", "metadata-diff") else "No file contents included"
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

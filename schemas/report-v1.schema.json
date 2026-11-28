@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Onmaynec/packdelta/raw/v0.6.0/schemas/report-v1.schema.json",
+  "$id": "https://github.com/Onmaynec/packdelta/raw/v0.7.0/schemas/report-v1.schema.json",
   "title": "JSON-отчёты Packdelta, версия схемы 1",
   "description": "Структура отчётов CLI. Дополнительные поля разрешены; смысловые проверки выполняет Packdelta.",
   "oneOf": [
@@ -27,6 +27,15 @@
     },
     {
       "$ref": "#/$defs/validateInventoryReport"
+    },
+    {
+      "$ref": "#/$defs/compressionReport"
+    },
+    {
+      "$ref": "#/$defs/manifestReport"
+    },
+    {
+      "$ref": "#/$defs/verifyManifestReport"
     }
   ],
   "$defs": {
@@ -941,6 +950,9 @@
         },
         "selection": {
           "$ref": "#/$defs/diffSelection"
+        },
+        "compression": {
+          "$ref": "#/$defs/packingDiff"
         }
       },
       "required": [
@@ -960,6 +972,20 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/change"
+              }
+            },
+            "compression": {
+              "required": [
+                "changes"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "groups"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -991,6 +1017,22 @@
           "properties": {
             "detail": {
               "const": "summary"
+            },
+            "compression": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "changes"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "groups"
+                    ]
+                  }
+                ]
+              }
             }
           },
           "required": [
@@ -1031,6 +1073,20 @@
               "type": "array",
               "items": {
                 "$ref": "#/$defs/group"
+              }
+            },
+            "compression": {
+              "required": [
+                "groups"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "changes"
+                    ]
+                  }
+                ]
               }
             }
           },
@@ -1265,6 +1321,567 @@
         "command",
         "artifact",
         "valid"
+      ]
+    },
+    "packingSummary": {
+      "type": "object",
+      "properties": {
+        "compressed_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "non_file_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "compressed_bytes",
+        "non_file_bytes",
+        "ratio"
+      ]
+    },
+    "packedEntry": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expanded_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "compressed_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "method": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 65535
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "expanded_bytes",
+        "compressed_bytes",
+        "method",
+        "ratio"
+      ]
+    },
+    "packingCounts": {
+      "type": "object",
+      "properties": {
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "changed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "repacked": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "added",
+        "removed",
+        "changed",
+        "repacked"
+      ]
+    },
+    "packingChange": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "added",
+            "removed",
+            "changed",
+            "repacked"
+          ]
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/packedEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/packedEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "delta_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "before",
+        "after",
+        "delta_bytes"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "added"
+            },
+            "before": {
+              "type": "null"
+            },
+            "after": {
+              "$ref": "#/$defs/packedEntry"
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "removed"
+            },
+            "before": {
+              "$ref": "#/$defs/packedEntry"
+            },
+            "after": {
+              "type": "null"
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "changed"
+            },
+            "before": {
+              "$ref": "#/$defs/packedEntry"
+            },
+            "after": {
+              "$ref": "#/$defs/packedEntry"
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "repacked"
+            },
+            "before": {
+              "$ref": "#/$defs/packedEntry"
+            },
+            "after": {
+              "$ref": "#/$defs/packedEntry"
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after"
+          ]
+        }
+      ]
+    },
+    "packingGroup": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "before_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "after_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "delta_bytes": {
+          "type": "integer"
+        },
+        "counts": {
+          "$ref": "#/$defs/packingCounts"
+        }
+      },
+      "required": [
+        "path",
+        "before_bytes",
+        "after_bytes",
+        "delta_bytes",
+        "counts"
+      ]
+    },
+    "packingDiff": {
+      "type": "object",
+      "properties": {
+        "before": {
+          "$ref": "#/$defs/packingSummary"
+        },
+        "after": {
+          "$ref": "#/$defs/packingSummary"
+        },
+        "delta_bytes": {
+          "type": "integer"
+        },
+        "non_file_delta_bytes": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "counts": {
+          "$ref": "#/$defs/packingCounts"
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/packingChange"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/packingGroup"
+          }
+        }
+      },
+      "required": [
+        "before",
+        "after",
+        "delta_bytes",
+        "non_file_delta_bytes",
+        "counts"
+      ],
+      "not": {
+        "required": [
+          "changes",
+          "groups"
+        ]
+      }
+    },
+    "compressionReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "compression"
+        },
+        "artifact": {
+          "$ref": "#/$defs/artifact"
+        },
+        "compressed_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "non_file_bytes": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "ratio": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selection": {
+          "$ref": "#/$defs/selection"
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "artifact",
+        "compressed_bytes",
+        "non_file_bytes",
+        "ratio"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "files": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/packedEntry"
+              }
+            }
+          },
+          "required": [
+            "files"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "detail"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "object",
+          "properties": {
+            "detail": {
+              "const": "summary"
+            }
+          },
+          "required": [
+            "detail"
+          ],
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "files"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "manifestEntry": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "path",
+        "size",
+        "sha256"
+      ]
+    },
+    "manifestReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "manifest"
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifestEntry"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "file_count",
+        "total_bytes",
+        "files"
+      ]
+    },
+    "manifestFinding": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/finding"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "actual_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            },
+            "expected_sha256": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          "dependentRequired": {
+            "actual_sha256": [
+              "expected_sha256"
+            ],
+            "expected_sha256": [
+              "actual_sha256"
+            ]
+          },
+          "if": {
+            "properties": {
+              "rule": {
+                "const": "manifest_hash"
+              }
+            },
+            "required": [
+              "rule"
+            ]
+          },
+          "then": {
+            "required": [
+              "actual_sha256",
+              "expected_sha256"
+            ]
+          }
+        }
+      ]
+    },
+    "verifyManifestReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "verify-manifest"
+        },
+        "file_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "scope_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "total_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verified_files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "finding_counts": {
+          "$ref": "#/$defs/findingCounts"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifestFinding"
+          }
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "file_count",
+        "scope_count",
+        "total_bytes",
+        "verified_files",
+        "passed",
+        "finding_counts",
+        "findings"
       ]
     }
   }

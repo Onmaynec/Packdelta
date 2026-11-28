@@ -28,3 +28,7 @@ jobs:
       - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1 --format json
       - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1 --group-by 1 --progress --format json
       - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1 --detect-renames --group-by 1 --format json
+      - run: packdelta compression demo/app-v2.zip --summary-only --format json
+      - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --compressed --summary-only --format json
+      - run: packdelta manifest demo app-v1.zip app-v2.zip --output demo/manifest.json --format json
+      - run: packdelta verify-manifest demo demo/manifest.json app-v1.zip app-v2.zip --format json

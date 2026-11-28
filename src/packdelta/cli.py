@@ -66,6 +66,7 @@ def parser():
     diff.add_argument("--strip-before", type=non_negative, default=0)
     diff.add_argument("--strip-after", type=non_negative, default=0)
     diff.add_argument("--fail-on-change", action="store_true")
+    diff.add_argument("--compressed", action="store_true", help="compare ZIP member compressed sizes and methods")
     diff.add_argument("--detect-renames", action="store_true", help="match unique removed and added files by size and SHA-256")
     detail = diff.add_mutually_exclusive_group()
     detail.add_argument("--summary-only", action="store_true", help="omit individual path changes")
@@ -102,6 +103,22 @@ def parser():
     validate = commands.add_parser("validate-inventory", help="validate a complete saved inventory")
     validate.add_argument("inventory")
     common(validate)
+    compression = commands.add_parser("compression", help="inspect ZIP compressed sizes and methods")
+    compression.add_argument("artifact")
+    compression.add_argument("--strip-components", type=non_negative, default=0)
+    compression.add_argument("--summary-only", action="store_true")
+    common(compression)
+    filters(compression)
+    manifest = commands.add_parser("manifest", help="create an atomic SHA-256 manifest for explicit release files")
+    manifest.add_argument("root", type=Path)
+    manifest.add_argument("files", nargs="+", help="canonical paths relative to root")
+    manifest.add_argument("--output", required=True, type=Path)
+    common(manifest)
+    verify_manifest = commands.add_parser("verify-manifest", help="verify SHA-256 manifest against local files")
+    verify_manifest.add_argument("root", type=Path)
+    verify_manifest.add_argument("manifest_file", type=Path)
+    verify_manifest.add_argument("files", nargs="*", help="optional exact list of expected relative paths")
+    common(verify_manifest)
     return root
 
 
@@ -110,6 +127,20 @@ def execute(args):
     def progress(label):
         return Progress(label) if args.progress else None
 
+    if args.command in ("manifest", "verify-manifest"):
+        from .manifest import execute_manifest
+
+        return execute_manifest(args, limits, progress("files"))
+    if args.command == "compression":
+        from .compression import compression_report, read_zip
+
+        selection = Selection.from_args(args)
+        full, packed = read_zip(args.artifact, limits=limits, strip=args.strip_components, progress=progress("artifact"))
+        result = {"schema_version": 1, "command": "compression",
+                  **compression_report(selection.apply(full), packed, args.summary_only)}
+        if selection.active:
+            result["selection"] = selection.data(artifact=full)
+        return result, 0
     if args.command == "verify-wheel":
         from .wheel_record import verify_wheel
 
@@ -166,8 +197,14 @@ def execute(args):
         return result, 0
     if args.command == "diff":
         selection = Selection.from_args(args)
-        full_before = read_input(args.before, limits=limits, strip=args.strip_before, progress=progress('before'))
-        full_after = read_input(args.after, limits=limits, strip=args.strip_after, progress=progress('after'))
+        if args.compressed:
+            from .compression import compare_packing, read_zip
+
+            full_before, old_packed = read_zip(args.before, limits=limits, strip=args.strip_before, progress=progress("before"))
+            full_after, new_packed = read_zip(args.after, limits=limits, strip=args.strip_after, progress=progress("after"))
+        else:
+            full_before = read_input(args.before, limits=limits, strip=args.strip_before, progress=progress("before"))
+            full_after = read_input(args.after, limits=limits, strip=args.strip_after, progress=progress("after"))
         before = selection.apply(full_before)
         after = selection.apply(full_after)
         changes = iter_changes(before, after)
@@ -189,7 +226,12 @@ def execute(args):
         }
         if selection.active:
             result["selection"] = selection.data(before=full_before, after=full_after)
-        return result, int(bool(any(details['counts'].values()) and args.fail_on_change))
+        changed = any(details["counts"].values())
+        if args.compressed:
+            packing = compare_packing(before, after, old_packed, new_packed, depth=args.group_by, compact=args.summary_only)
+            result["compression"] = packing
+            changed = changed or any(packing["counts"].values()) or bool(packing["non_file_delta_bytes"])
+        return result, int(bool(changed and args.fail_on_change))
     policy = Policy.load(args.policy) if args.policy else Policy()
     current = scan(args.artifact, limits=limits, strip=args.strip_components, progress=progress('artifact'))
     baseline = read_input(args.baseline, limits=limits, strip=args.strip_baseline, progress=progress('baseline')) if args.baseline else None

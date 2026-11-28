@@ -9,6 +9,8 @@ from pathlib import Path
 from jsonschema import Draft202012Validator
 
 from test_release_06 import ROOT, invoke, make_zip
+from test_release_07 import packed_zip
+from zipfile import ZIP_DEFLATED
 
 SCHEMA = ROOT / "schemas" / "report-v1.schema.json"
 EXAMPLES = ROOT / "schemas" / "examples"
@@ -67,6 +69,22 @@ def reports(root):
     yield "metadata-diff-wheel", report("metadata-diff", wheel_old, wheel_new)
     yield "verify-wheel", report("verify-wheel", wheel_old)
     yield "verify-wheel-fail", report("verify-wheel", invalid, code=1)
+    packed_old = packed_zip(root / "stored.zip", {"empty": b"", "src/a": b"abc"})
+    packed_new = packed_zip(root / "deflated.zip", {"empty": b"", "src/a": b"abcd"}, compression=ZIP_DEFLATED)
+    yield "compression", report("compression", packed_old)
+    yield "compression-summary", report("compression", packed_old, "--include", "src/**", "--summary-only")
+    yield "diff-compressed", report("diff", packed_old, packed_new, "--compressed", "--fail-on-change", code=1)
+    yield "diff-compressed-groups", report("diff", packed_old, packed_new, "--compressed", "--group-by", 1)
+    yield "diff-compressed-summary", report("diff", packed_old, packed_new, "--compressed", "--summary-only", "--exclude", "empty")
+    artifacts = root / "release"
+    artifacts.mkdir()
+    (artifacts / "a.bin").write_bytes(b"first")
+    (artifacts / "b.bin").write_bytes(b"second")
+    manifest = root / "release.json"
+    yield "manifest", report("manifest", artifacts, "b.bin", "a.bin", "--output", manifest)
+    yield "verify-manifest", report("verify-manifest", artifacts, manifest)
+    (artifacts / "a.bin").write_bytes(b"modified")
+    yield "verify-manifest-fail", report("verify-manifest", artifacts, manifest, "a.bin", "extra", code=1)
 
 
 class JSONContractTests(unittest.TestCase):
@@ -113,6 +131,21 @@ class JSONContractTests(unittest.TestCase):
         invalid.append(bad)
         bad = example("metadata-wheel")
         bad["package"]["tags"] = []
+        invalid.append(bad)
+        bad = example("diff-compressed-summary")
+        bad["compression"]["changes"] = []
+        invalid.append(bad)
+        bad = example("compression-summary")
+        bad["files"] = []
+        invalid.append(bad)
+        bad = example("compression")
+        bad["files"][0]["compressed_bytes"] = -1
+        invalid.append(bad)
+        bad = example("manifest")
+        bad["files"][0]["sha256"] = "bad"
+        invalid.append(bad)
+        bad = example("verify-manifest-fail")
+        del next(f for f in bad["findings"] if f["rule"] == "manifest_hash")["actual_sha256"]
         invalid.append(bad)
         for i, bad in enumerate(invalid):
             with self.subTest(case=i):

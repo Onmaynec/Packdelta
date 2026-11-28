@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "command": "verify-manifest",
+  "file_count": 2,
+  "scope_count": 2,
+  "total_bytes": 11,
+  "verified_files": 0,
+  "passed": false,
+  "finding_counts": {
+    "manifest_hash": 1,
+    "manifest_not_selected": 1,
+    "manifest_size": 1,
+    "manifest_unexpected": 1
+  },
+  "findings": [
+    {
+      "rule": "manifest_unexpected",
+      "path": "extra",
+      "message": "file is outside the manifest"
+    },
+    {
+      "rule": "manifest_not_selected",
+      "path": "b.bin",
+      "message": "manifest file is absent from explicit scope"
+    },
+    {
+      "rule": "manifest_size",
+      "path": "a.bin",
+      "message": "file size differs from manifest",
+      "actual": 8,
+      "limit": 5,
+      "unit": "bytes",
+      "excess": 3
+    },
+    {
+      "rule": "manifest_hash",
+      "path": "a.bin",
+      "message": "file hash differs from manifest",
+      "actual_sha256": "b80012851cf027c6d8adda328907d400c95773958fb4fec3e544a02cd5eeab0e",
+      "expected_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+    }
+  ]
+}

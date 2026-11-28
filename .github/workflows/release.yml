@@ -63,6 +63,10 @@ jobs:
           python *.pyz metadata-diff *.whl *.whl --fail-on-change --format json
           python *.pyz verify-wheel *.whl --format json
           packdelta check *.pyz
+          python *.pyz compression *.whl --summary-only --format json
+          python *.pyz diff *.whl *.whl --compressed --fail-on-change --summary-only
+          python *.pyz manifest . *.pyz *.whl SHA256SUMS.txt --output release-manifest.json --format json
+          python *.pyz verify-manifest . release-manifest.json *.pyz *.whl SHA256SUMS.txt --format json
       - uses: actions/upload-artifact@v4
         with:
           name: release-assets
@@ -70,6 +74,7 @@ jobs:
             dist/*.pyz
             dist/*.whl
             dist/SHA256SUMS.txt
+            dist/release-manifest.json
           if-no-files-found: error
   publish:
     needs: build
@@ -87,6 +92,17 @@ jobs:
         with:
           name: release-assets
           path: release
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Проверка комплекта перед публикацией
+        env:
+          RELEASE_TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          cd release
+          sha256sum --check SHA256SUMS.txt
+          python "packdelta-$version.pyz" verify-manifest . release-manifest.json "packdelta-$version.pyz" "packdelta-$version-py3-none-any.whl" SHA256SUMS.txt --format json
       - name: Публикация релиза на GitHub
         env:
           GH_TOKEN: ${{ github.token }}

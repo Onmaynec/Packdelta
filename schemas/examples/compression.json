@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "command": "compression",
+  "artifact": {
+    "name": "stored.zip",
+    "format": "zip",
+    "archive_bytes": 197,
+    "expanded_bytes": 3,
+    "file_count": 2
+  },
+  "compressed_bytes": 3,
+  "non_file_bytes": 194,
+  "ratio": 1.0,
+  "files": [
+    {
+      "path": "src/a",
+      "expanded_bytes": 3,
+      "compressed_bytes": 3,
+      "method": 0,
+      "ratio": 1.0
+    },
+    {
+      "path": "empty",
+      "expanded_bytes": 0,
+      "compressed_bytes": 0,
+      "method": 0,
+      "ratio": null
+    }
+  ]
+}

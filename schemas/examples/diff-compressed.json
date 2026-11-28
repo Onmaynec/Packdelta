@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "command": "diff",
+  "before": {
+    "name": "stored.zip",
+    "format": "zip",
+    "archive_bytes": 197,
+    "expanded_bytes": 3,
+    "file_count": 2
+  },
+  "after": {
+    "name": "deflated.zip",
+    "format": "zip",
+    "archive_bytes": 202,
+    "expanded_bytes": 4,
+    "file_count": 2
+  },
+  "delta_bytes": 1,
+  "archive_delta_bytes": 5,
+  "counts": {
+    "added": 0,
+    "removed": 0,
+    "modified": 1,
+    "mode": 0
+  },
+  "changes": [
+    {
+      "path": "src/a",
+      "status": "modified",
+      "before": {
+        "path": "src/a",
+        "size": 3,
+        "sha256": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+        "executable": false
+      },
+      "after": {
+        "path": "src/a",
+        "size": 4,
+        "sha256": "88d4266fd4e6338d13b845fcf289579d209c897823b9217da3e161936f031589",
+        "executable": false
+      },
+      "delta_bytes": 1
+    }
+  ],
+  "compression": {
+    "before": {
+      "compressed_bytes": 3,
+      "non_file_bytes": 194,
+      "ratio": 1.0
+    },
+    "after": {
+      "compressed_bytes": 8,
+      "non_file_bytes": 194,
+      "ratio": 2.0
+    },
+    "delta_bytes": 5,
+    "non_file_delta_bytes": 0,
+    "counts": {
+      "added": 0,
+      "removed": 0,
+      "changed": 1,
+      "repacked": 1
+    },
+    "changes": [
+      {
+        "path": "empty",
+        "status": "repacked",
+        "before": {
+          "path": "empty",
+          "expanded_bytes": 0,
+          "compressed_bytes": 0,
+          "method": 0,
+          "ratio": null
+        },
+        "after": {
+          "path": "empty",
+          "expanded_bytes": 0,
+          "compressed_bytes": 2,
+          "method": 8,
+          "ratio": null
+        },
+        "delta_bytes": 2
+      },
+      {
+        "path": "src/a",
+        "status": "changed",
+        "before": {
+          "path": "src/a",
+          "expanded_bytes": 3,
+          "compressed_bytes": 3,
+          "method": 0,
+          "ratio": 1.0
+        },
+        "after": {
+          "path": "src/a",
+          "expanded_bytes": 4,
+          "compressed_bytes": 6,
+          "method": 8,
+          "ratio": 1.5
+        },
+        "delta_bytes": 3
+      }
+    ]
+  }
+}

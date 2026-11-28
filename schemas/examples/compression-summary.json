@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "command": "compression",
+  "artifact": {
+    "name": "stored.zip",
+    "format": "zip",
+    "archive_bytes": null,
+    "expanded_bytes": 3,
+    "file_count": 1
+  },
+  "compressed_bytes": 3,
+  "non_file_bytes": null,
+  "ratio": 1.0,
+  "detail": "summary",
+  "selection": {
+    "include": [
+      "src/**"
+    ],
+    "exclude": [],
+    "scope": "filtered",
+    "full": {
+      "artifact": {
+        "name": "stored.zip",
+        "format": "zip",
+        "archive_bytes": 197,
+        "expanded_bytes": 3,
+        "file_count": 2
+      }
+    }
+  }
+}

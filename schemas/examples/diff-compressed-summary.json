@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "command": "diff",
+  "before": {
+    "name": "stored.zip",
+    "format": "zip",
+    "archive_bytes": null,
+    "expanded_bytes": 3,
+    "file_count": 1
+  },
+  "after": {
+    "name": "deflated.zip",
+    "format": "zip",
+    "archive_bytes": null,
+    "expanded_bytes": 4,
+    "file_count": 1
+  },
+  "delta_bytes": 1,
+  "archive_delta_bytes": null,
+  "counts": {
+    "added": 0,
+    "removed": 0,
+    "modified": 1,
+    "mode": 0
+  },
+  "detail": "summary",
+  "selection": {
+    "include": [],
+    "exclude": [
+      "empty"
+    ],
+    "scope": "filtered",
+    "full": {
+      "before": {
+        "name": "stored.zip",
+        "format": "zip",
+        "archive_bytes": 197,
+        "expanded_bytes": 3,
+        "file_count": 2
+      },
+      "after": {
+        "name": "deflated.zip",
+        "format": "zip",
+        "archive_bytes": 202,
+        "expanded_bytes": 4,
+        "file_count": 2
+      }
+    }
+  },
+  "compression": {
+    "before": {
+      "compressed_bytes": 3,
+      "non_file_bytes": null,
+      "ratio": 1.0
+    },
+    "after": {
+      "compressed_bytes": 6,
+      "non_file_bytes": null,
+      "ratio": 1.5
+    },
+    "delta_bytes": 3,
+    "non_file_delta_bytes": null,
+    "counts": {
+      "added": 0,
+      "removed": 0,
+      "changed": 1,
+      "repacked": 0
+    }
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "command": "diff",
+  "before": {
+    "name": "stored.zip",
+    "format": "zip",
+    "archive_bytes": 197,
+    "expanded_bytes": 3,
+    "file_count": 2
+  },
+  "after": {
+    "name": "deflated.zip",
+    "format": "zip",
+    "archive_bytes": 202,
+    "expanded_bytes": 4,
+    "file_count": 2
+  },
+  "delta_bytes": 1,
+  "archive_delta_bytes": 5,
+  "counts": {
+    "added": 0,
+    "removed": 0,
+    "modified": 1,
+    "mode": 0
+  },
+  "detail": "groups",
+  "group_depth": 1,
+  "groups": [
+    {
+      "path": "src",
+      "before_bytes": 3,
+      "after_bytes": 4,
+      "before_files": 1,
+      "after_files": 1,
+      "counts": {
+        "added": 0,
+        "removed": 0,
+        "modified": 1,
+        "mode": 0
+      },
+      "delta_bytes": 1
+    }
+  ],
+  "compression": {
+    "before": {
+      "compressed_bytes": 3,
+      "non_file_bytes": 194,
+      "ratio": 1.0
+    },
+    "after": {
+      "compressed_bytes": 8,
+      "non_file_bytes": 194,
+      "ratio": 2.0
+    },
+    "delta_bytes": 5,
+    "non_file_delta_bytes": 0,
+    "counts": {
+      "added": 0,
+      "removed": 0,
+      "changed": 1,
+      "repacked": 1
+    },
+    "groups": [
+      {
+        "path": ".",
+        "before_bytes": 0,
+        "after_bytes": 2,
+        "counts": {
+          "added": 0,
+          "removed": 0,
+          "changed": 0,
+          "repacked": 1
+        },
+        "delta_bytes": 2
+      },
+      {
+        "path": "src",
+        "before_bytes": 3,
+        "after_bytes": 6,
+        "counts": {
+          "added": 0,
+          "removed": 0,
+          "changed": 1,
+          "repacked": 0
+        },
+        "delta_bytes": 3
+      }
+    ]
+  }
+}
