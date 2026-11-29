@@ -16,9 +16,15 @@ inputs:
   inventory-output:
     description: Путь нового JSON-списка после успешной проверки
     required: false
+  report-output:
+    description: Путь нового полного JSON-отчёта (в том числе при нарушении политики)
+    required: false
+  annotations:
+    description: Выводить до десяти аннотаций нарушений (true или false)
+    default: "false"
   version:
     description: Версия Packdelta из раздела релизов
-    default: v0.7.0
+    default: v0.8.0
   strip-components:
     description: Число удаляемых начальных компонентов пути
     default: "0"
@@ -32,6 +38,9 @@ outputs:
   inventory:
     description: Путь сохранённого списка при успешной проверке
     value: ${{ steps.check.outputs.inventory }}
+  report:
+    description: Путь сохранённого JSON-отчёта при коде 0 или 1
+    value: ${{ steps.check.outputs.report }}
   exit-code:
     description: Код завершения Packdelta
     value: ${{ steps.check.outputs.exit-code }}
@@ -50,6 +59,8 @@ runs:
         PACKDELTA_POLICY: ${{ inputs.policy }}
         PACKDELTA_BASELINE: ${{ inputs.baseline }}
         PACKDELTA_INVENTORY_OUTPUT: ${{ inputs.inventory-output }}
+        PACKDELTA_REPORT_OUTPUT: ${{ inputs.report-output }}
+        PACKDELTA_ANNOTATIONS: ${{ inputs.annotations }}
         PACKDELTA_VERSION: ${{ inputs.version }}
         PACKDELTA_STRIP: ${{ inputs.strip-components }}
         PACKDELTA_STRIP_BASELINE: ${{ inputs.strip-baseline }}

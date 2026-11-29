@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "command": "diff",
+  "before": {
+    "name": "meta-old.zip",
+    "format": "zip",
+    "archive_bytes": 199,
+    "expanded_bytes": 2,
+    "file_count": 2
+  },
+  "after": {
+    "name": "meta-new.zip",
+    "format": "zip",
+    "archive_bytes": 199,
+    "expanded_bytes": 2,
+    "file_count": 2
+  },
+  "delta_bytes": 0,
+  "archive_delta_bytes": 0,
+  "counts": {
+    "added": 0,
+    "removed": 0,
+    "modified": 0,
+    "mode": 0
+  },
+  "changes": [],
+  "zip_metadata": {
+    "counts": {
+      "added": 0,
+      "removed": 0,
+      "metadata_changed": 1,
+      "order_changed": 2
+    },
+    "common_entries": 2,
+    "archive_comment": {
+      "before_bytes": 3,
+      "after_bytes": 3,
+      "changed": true
+    },
+    "changes": [
+      {
+        "path": "src/a",
+        "status": "changed",
+        "fields": [
+          "timestamp",
+          "order"
+        ],
+        "before": {
+          "directory": false,
+          "timestamp": [
+            2026,
+            1,
+            1,
+            0,
+            0,
+            0
+          ],
+          "method": 0,
+          "flags": 0,
+          "create_system": 3,
+          "create_version": 20,
+          "extract_version": 20,
+          "external_attr": 2175008768,
+          "internal_attr": 0,
+          "comment_bytes": 0,
+          "extra_bytes": 0,
+          "common_order": 0
+        },
+        "after": {
+          "directory": false,
+          "timestamp": [
+            2026,
+            2,
+            1,
+            0,
+            0,
+            0
+          ],
+          "method": 0,
+          "flags": 0,
+          "create_system": 3,
+          "create_version": 20,
+          "extract_version": 20,
+          "external_attr": 2175008768,
+          "internal_attr": 0,
+          "comment_bytes": 0,
+          "extra_bytes": 0,
+          "common_order": 1
+        },
+        "content_changed": false
+      },
+      {
+        "path": "src/b",
+        "status": "changed",
+        "fields": [
+          "order"
+        ],
+        "before": {
+          "directory": false,
+          "timestamp": [
+            2026,
+            1,
+            1,
+            0,
+            0,
+            0
+          ],
+          "method": 0,
+          "flags": 0,
+          "create_system": 3,
+          "create_version": 20,
+          "extract_version": 20,
+          "external_attr": 2175008768,
+          "internal_attr": 0,
+          "comment_bytes": 0,
+          "extra_bytes": 0,
+          "common_order": 1
+        },
+        "after": {
+          "directory": false,
+          "timestamp": [
+            2026,
+            1,
+            1,
+            0,
+            0,
+            0
+          ],
+          "method": 0,
+          "flags": 0,
+          "create_system": 3,
+          "create_version": 20,
+          "extract_version": 20,
+          "external_attr": 2175008768,
+          "internal_attr": 0,
+          "comment_bytes": 0,
+          "extra_bytes": 0,
+          "common_order": 0
+        },
+        "content_changed": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "max_compressed_bytes": 20971520,
+  "max_non_file_bytes": 1048576,
+  "max_compressed_growth_bytes": 524288,
+  "path_budgets": [
+    {"pattern": "assets/**", "max_compressed_bytes": 5242880, "max_compressed_growth_bytes": 262144}
+  ]
+}

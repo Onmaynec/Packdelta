@@ -18,7 +18,7 @@ TAR_SUFFIXES = (".tar", ".tar.gz", ".tgz", ".tar.bz2", ".tbz2", ".tar.xz", ".txz
 
 
 class Collector:
-    def __init__(self, limits, strip, capture=None, progress=None, extra_algorithms=None, packed=None):
+    def __init__(self, limits, strip, capture=None, progress=None, extra_algorithms=None, packed=None, zip_metadata=None):
         self.limits = limits
         self.strip = strip
         self.count = 0
@@ -31,6 +31,7 @@ class Collector:
         self.extra_algorithms = extra_algorithms or {}
         self.extra_digests = {}
         self.packed = packed
+        self.zip_metadata = zip_metadata
 
     def member(self, raw, directory, size=0, stream=None, executable=None, packing=None):
         self.count += 1
@@ -149,6 +150,8 @@ def zip_inventory(path, collector, info):
 def collect_zip(archive, collector):
     if len(archive.infolist()) > collector.limits.entries:
         raise PackError("entry limit exceeded")
+    if collector.zip_metadata is not None:
+        collector.zip_metadata.set_comment(archive.comment)
     for item in archive.infolist():
         raw = item.orig_filename
         mode = item.external_attr >> 16 if item.create_system == 3 else 0
@@ -159,6 +162,8 @@ def collect_zip(archive, collector):
             if kind == stat.S_IFREG:
                 raise PackError(f"invalid directory metadata: {raw!r}")
             collector.member(raw, True)
+            if collector.zip_metadata is not None:
+                collector.zip_metadata.record(item, collector.strip)
             continue
         if kind == stat.S_IFDIR:
             raise PackError(f"invalid directory metadata: {raw!r}")
@@ -170,6 +175,8 @@ def collect_zip(archive, collector):
         with archive.open(item) as stream:
             collector.member(raw, False, item.file_size, stream, executable,
                              (item.compress_size, item.compress_type) if collector.packed is not None else None)
+        if collector.zip_metadata is not None:
+            collector.zip_metadata.record(item, collector.strip)
 
 class TarReader:
     def __init__(self, stream, maximum):
@@ -236,13 +243,13 @@ def read_tar(reader, collector):
                 raise PackError(f"unsupported member type: {item.name!r}")
 
 
-def scan(source, *, limits=Limits(), strip=0, capture=None, progress=None, packed=None):
+def scan(source, *, limits=Limits(), strip=0, capture=None, progress=None, packed=None, zip_metadata=None):
     if strip < 0 or strip > 100:
         raise PackError("strip-components must be between 0 and 100")
     if any(value <= 0 for value in (limits.entries, limits.file_bytes, limits.total_bytes, limits.archive_bytes)):
         raise PackError("scan limits must be positive")
     path = Path(source)
-    collector = Collector(limits, strip, capture, progress, packed=packed)
+    collector = Collector(limits, strip, capture, progress, packed=packed, zip_metadata=zip_metadata)
     try:
         info = path.lstat()
         if path.is_symlink() or (
@@ -250,8 +257,8 @@ def scan(source, *, limits=Limits(), strip=0, capture=None, progress=None, packe
             & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
         ):
             raise PackError("input must not be a link")
-        if packed is not None and (not stat.S_ISREG(info.st_mode) or not path.name.lower().endswith(ZIP_SUFFIXES)):
-            raise PackError("compression reports require a ZIP archive")
+        if (packed is not None or zip_metadata is not None) and (not stat.S_ISREG(info.st_mode) or not path.name.lower().endswith(ZIP_SUFFIXES)):
+            raise PackError("ZIP metadata and compression checks require a ZIP archive")
         if stat.S_ISDIR(info.st_mode):
             directory_inventory(path, collector)
             return collector.inventory(path.resolve().name or ".", "directory")

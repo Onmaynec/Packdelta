@@ -64,7 +64,8 @@ jobs:
           python *.pyz verify-wheel *.whl --format json
           packdelta check *.pyz
           python *.pyz compression *.whl --summary-only --format json
-          python *.pyz diff *.whl *.whl --compressed --fail-on-change --summary-only
+          python *.pyz diff *.whl *.whl --compressed --zip-metadata --fail-on-change --summary-only
+          python *.pyz check *.whl --save-report "$RUNNER_TEMP/packdelta-check.json"
           python *.pyz manifest . *.pyz *.whl SHA256SUMS.txt --output release-manifest.json --format json
           python *.pyz verify-manifest . release-manifest.json *.pyz *.whl SHA256SUMS.txt --format json
       - uses: actions/upload-artifact@v4
@@ -148,17 +149,23 @@ jobs:
         with:
           artifact: sample
           inventory-output: sample-inventory.json
+          report-output: sample-report.json
+          annotations: "true"
       - name: Проверить результат
         shell: bash
         env:
           PASSED: ${{ steps.check.outputs.passed }}
           EXIT_CODE: ${{ steps.check.outputs.exit-code }}
           INVENTORY: ${{ steps.check.outputs.inventory }}
+          REPORT: ${{ steps.check.outputs.report }}
         run: |
           test "$PASSED" = true
           test "$EXIT_CODE" = 0
           test "$INVENTORY" = sample-inventory.json
           test -s "$INVENTORY"
+          test "$REPORT" = sample-report.json
+          test -s "$REPORT"
+          python -c "import json; assert json.load(open('sample-report.json'))['passed'] is True"
           python -c "import json; assert json.load(open('sample-inventory.json'))['artifact']['file_count'] == 1"
       - name: Проверить отклонение сборки политикой
         id: reject
@@ -168,14 +175,20 @@ jobs:
           artifact: sample
           policy: strict-policy.json
           inventory-output: rejected-inventory.json
+          report-output: rejected-report.json
+          annotations: "true"
       - name: Проверить код отказа
         shell: bash
         env:
           OUTCOME: ${{ steps.reject.outcome }}
           PASSED: ${{ steps.reject.outputs.passed }}
           EXIT_CODE: ${{ steps.reject.outputs.exit-code }}
+          REPORT: ${{ steps.reject.outputs.report }}
         run: |
           test "$OUTCOME" = failure
           test "$PASSED" = false
           test "$EXIT_CODE" = 1
           test ! -e rejected-inventory.json
+          test "$REPORT" = rejected-report.json
+          test -s "$REPORT"
+          python -c "import json; report = json.load(open('rejected-report.json')); assert report['passed'] is False and report['findings'][0]['rule'] == 'path_max_expanded_bytes'"

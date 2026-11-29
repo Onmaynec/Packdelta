@@ -12,7 +12,7 @@ from .policy import Policy, check
 from .progress import Progress
 from .render import render
 from .selection import Selection, summary
-from .snapshot import load_inventory, read_input, save_inventory
+from .snapshot import load_inventory, output_path, read_input, save_inventory, save_json
 
 
 def positive(value):
@@ -66,6 +66,7 @@ def parser():
     diff.add_argument("--strip-before", type=non_negative, default=0)
     diff.add_argument("--strip-after", type=non_negative, default=0)
     diff.add_argument("--fail-on-change", action="store_true")
+    diff.add_argument("--zip-metadata", action="store_true", help="compare ZIP central directory metadata and order")
     diff.add_argument("--compressed", action="store_true", help="compare ZIP member compressed sizes and methods")
     diff.add_argument("--detect-renames", action="store_true", help="match unique removed and added files by size and SHA-256")
     detail = diff.add_mutually_exclusive_group()
@@ -77,6 +78,7 @@ def parser():
     verify.add_argument("artifact")
     verify.add_argument("--policy", type=Path)
     verify.add_argument("--baseline", help="archive, directory or saved inspect JSON")
+    verify.add_argument("--save-report", type=Path, metavar="PATH", help="save full JSON after a check, including policy findings")
     verify.add_argument("--save-inventory", type=Path, metavar="PATH", help="save a complete inventory after a successful check")
     verify.add_argument("--strip-components", type=non_negative, default=0)
     verify.add_argument("--strip-baseline", type=non_negative, default=0)
@@ -197,11 +199,15 @@ def execute(args):
         return result, 0
     if args.command == "diff":
         selection = Selection.from_args(args)
-        if args.compressed:
+        if args.compressed or args.zip_metadata:
             from .compression import compare_packing, read_zip
+            from .zip_metadata import ZipMetadata, compare_zip_metadata
 
-            full_before, old_packed = read_zip(args.before, limits=limits, strip=args.strip_before, progress=progress("before"))
-            full_after, new_packed = read_zip(args.after, limits=limits, strip=args.strip_after, progress=progress("after"))
+            old_metadata = ZipMetadata() if args.zip_metadata else None
+            new_metadata = ZipMetadata() if args.zip_metadata else None
+
+            full_before, old_packed = read_zip(args.before, limits=limits, strip=args.strip_before, progress=progress("before"), zip_metadata=old_metadata)
+            full_after, new_packed = read_zip(args.after, limits=limits, strip=args.strip_after, progress=progress("after"), zip_metadata=new_metadata)
         else:
             full_before = read_input(args.before, limits=limits, strip=args.strip_before, progress=progress("before"))
             full_after = read_input(args.after, limits=limits, strip=args.strip_after, progress=progress("after"))
@@ -231,21 +237,52 @@ def execute(args):
             packing = compare_packing(before, after, old_packed, new_packed, depth=args.group_by, compact=args.summary_only)
             result["compression"] = packing
             changed = changed or any(packing["counts"].values()) or bool(packing["non_file_delta_bytes"])
+        if args.zip_metadata:
+            metadata = compare_zip_metadata(before, after, old_metadata, new_metadata, selection,
+                                            depth=args.group_by, compact=args.summary_only)
+            result["zip_metadata"] = metadata
+            changed = changed or any(metadata["counts"].values()) or bool(
+                metadata["archive_comment"] and metadata["archive_comment"]["changed"]
+            )
         return result, int(bool(changed and args.fail_on_change))
+    report_sources = tuple(source for source in (args.artifact, args.baseline) if source)
+    if args.save_report:
+        output_path(args.save_report, sources=report_sources, label="report")
+        if args.save_inventory:
+            try:
+                same_output = args.save_report.resolve() == args.save_inventory.resolve()
+            except (OSError, RuntimeError) as exc:
+                raise PackError(f"invalid output path: {exc}") from exc
+            if same_output:
+                raise PackError("report and inventory outputs must be different paths")
     policy = Policy.load(args.policy) if args.policy else Policy()
-    current = scan(args.artifact, limits=limits, strip=args.strip_components, progress=progress('artifact'))
-    baseline = read_input(args.baseline, limits=limits, strip=args.strip_baseline, progress=progress('baseline')) if args.baseline else None
-    findings = check(current, policy, baseline)
-    if not findings and args.save_inventory:
-        save_inventory(current, args.save_inventory, source=args.artifact, limits=limits)
-    return {
+    packed = baseline_packed = None
+    if policy.packed_baseline and not args.baseline:
+        raise PackError("compressed growth budgets require --baseline with a ZIP archive")
+    if policy.packed_current:
+        from .compression import read_zip
+
+        current, packed = read_zip(args.artifact, limits=limits, strip=args.strip_components, progress=progress("artifact"))
+    else:
+        current = scan(args.artifact, limits=limits, strip=args.strip_components, progress=progress("artifact"))
+    if policy.packed_baseline:
+        baseline, baseline_packed = read_zip(args.baseline, limits=limits, strip=args.strip_baseline, progress=progress("baseline"))
+    else:
+        baseline = read_input(args.baseline, limits=limits, strip=args.strip_baseline, progress=progress("baseline")) if args.baseline else None
+    findings = check(current, policy, baseline, packed=packed, baseline_packed=baseline_packed)
+    report = {
         "schema_version": 1,
         "command": "check",
         "artifact": summary(current),
         "passed": not findings,
         "finding_counts": dict(sorted(Counter(finding.rule for finding in findings).items())),
         "findings": [finding.data() for finding in findings],
-    }, int(bool(findings))
+    }
+    if not findings and args.save_inventory:
+        save_inventory(current, args.save_inventory, source=args.artifact, limits=limits)
+    if args.save_report:
+        save_json(report, args.save_report, sources=report_sources, limits=limits, label="report")
+    return report, int(bool(findings))
 
 
 def main(argv=None):

@@ -2,7 +2,7 @@
 
 Все команды с `--format json` возвращают один JSON-объект в stdout при завершении с кодом 0 или 1. Ошибки ввода, превышения лимитов сканирования и прерывания не обязаны возвращать JSON; диагностика идёт в stderr. Не пытайтесь сначала разбирать stdout, не проверив код завершения.
 
-Схема: [report-v1.schema.json](../schemas/report-v1.schema.json), JSON Schema Draft 2020-12. Она описывает структуру результатов версии 0.7.0, в том числе необязательные поля и варианты отчётов. Схема самодостаточна: все ссылки локальные, сеть для проверки не нужна.
+Схема: [report-v1.schema.json](../schemas/report-v1.schema.json), JSON Schema Draft 2020-12. Она описывает структуру результатов версии 0.8.0, в том числе необязательные поля и варианты отчётов. Схема самодостаточна: все ссылки локальные, сеть для проверки не нужна.
 
 ## Команды и примеры
 
@@ -17,6 +17,8 @@
 | `duplicates` | [Полный](../schemas/examples/duplicates.json), [с фильтром](../schemas/examples/duplicates-filtered.json) |
 | `validate-inventory` | [Успех](../schemas/examples/validate-inventory.json) |
 | `compression` | [Полный](../schemas/examples/compression.json), [краткий с фильтром](../schemas/examples/compression-summary.json) |
+| `diff --zip-metadata` | [Подробный](../schemas/examples/diff-zip-metadata.json), [группы и сжатие](../schemas/examples/diff-zip-metadata-groups.json), [краткий](../schemas/examples/diff-zip-metadata-summary.json) |
+| `check` с бюджетами ZIP | [Нарушения](../schemas/examples/check-compressed-fail.json) |
 | `diff --compressed` | [Подробный](../schemas/examples/diff-compressed.json), [группы](../schemas/examples/diff-compressed-groups.json), [краткий](../schemas/examples/diff-compressed-summary.json) |
 | `manifest` | [Манифест](../schemas/examples/manifest.json) |
 | `verify-manifest` | [Успех](../schemas/examples/verify-manifest.json), [нарушения](../schemas/examples/verify-manifest-fail.json) |
@@ -32,6 +34,7 @@
 - `executable: null` означает отсутствие сведений о праве на выполнение, а не запрет выполнения.
 - Для нарушений политики используйте `rule` и структурированные поля. `message` предназначен для человека и не должен разбираться как протокол.
 - Отсутствие необязательного поля отличается от нуля, пустого массива или `null`. Например, отсутствие `counts.renamed` означает, что режим переименований не включён.
+- Объект `zip_metadata` в `diff` присутствует только с `--zip-metadata`; порядок, поля и структура описаны в [справочнике](reproducibility.md).
 - Объект `compression` в `diff` добавляется только с флагом `--compressed`. Структура изменений, коэффициент и ограничения описаны в [справочнике](compression.md).
 - Манифест проверяется отдельно по правилам [входного формата](manifests.md); `verify-manifest` возвращает число проверенных файлов и нарушения.
 - `--limit` не сокращает JSON; выбранный режим сравнения и фильтры могут менять его состав.

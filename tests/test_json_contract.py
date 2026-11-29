@@ -10,6 +10,7 @@ from jsonschema import Draft202012Validator
 
 from test_release_06 import ROOT, invoke, make_zip
 from test_release_07 import packed_zip
+from test_release_08 import metadata_zip
 from zipfile import ZIP_DEFLATED
 
 SCHEMA = ROOT / "schemas" / "report-v1.schema.json"
@@ -76,6 +77,16 @@ def reports(root):
     yield "diff-compressed", report("diff", packed_old, packed_new, "--compressed", "--fail-on-change", code=1)
     yield "diff-compressed-groups", report("diff", packed_old, packed_new, "--compressed", "--group-by", 1)
     yield "diff-compressed-summary", report("diff", packed_old, packed_new, "--compressed", "--summary-only", "--exclude", "empty")
+    meta_old = metadata_zip(root / "meta-old.zip", [("src/a", b"a", {}), ("src/b", b"b", {})], comment=b"old")
+    meta_new = metadata_zip(root / "meta-new.zip", [("src/b", b"b", {}), ("src/a", b"a", {"timestamp": (2026, 2, 1, 0, 0, 0)})], comment=b"new")
+    yield "diff-zip-metadata", report("diff", meta_old, meta_new, "--zip-metadata", "--fail-on-change", code=1)
+    yield "diff-zip-metadata-groups", report("diff", meta_old, meta_new, "--zip-metadata", "--compressed", "--group-by", 1)
+    yield "diff-zip-metadata-summary", report("diff", meta_old, meta_new, "--zip-metadata", "--summary-only", "--include", "src/**")
+    policy.write_text('{"max_compressed_bytes":1,"max_non_file_bytes":0,"path_budgets":[{"pattern":"src/**","max_compressed_bytes":0}]}', encoding="utf-8")
+    output = root / "packed-check.json"
+    checked = report("check", packed_old, "--policy", policy, "--save-report", output, code=1)
+    assert checked == json.loads(output.read_text(encoding="utf-8"))
+    yield "check-compressed-fail", checked
     artifacts = root / "release"
     artifacts.mkdir()
     (artifacts / "a.bin").write_bytes(b"first")
@@ -146,6 +157,15 @@ class JSONContractTests(unittest.TestCase):
         invalid.append(bad)
         bad = example("verify-manifest-fail")
         del next(f for f in bad["findings"] if f["rule"] == "manifest_hash")["actual_sha256"]
+        invalid.append(bad)
+        bad = example("diff-zip-metadata")
+        bad["zip_metadata"]["changes"][0]["fields"] = []
+        invalid.append(bad)
+        bad = example("diff-zip-metadata-summary")
+        bad["zip_metadata"]["changes"] = []
+        invalid.append(bad)
+        bad = example("diff-zip-metadata")
+        del bad["zip_metadata"]["changes"][0]["before"]["timestamp"]
         invalid.append(bad)
         for i, bad in enumerate(invalid):
             with self.subTest(case=i):

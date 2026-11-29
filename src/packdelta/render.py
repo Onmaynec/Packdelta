@@ -200,14 +200,33 @@ def packing_table(data, limit):
     return ("Packing change", "Compressed before", "Compressed after", "Delta", "Method", "Path"), rows, len(changes)
 
 
+def zip_metadata_table(data, limit):
+    metadata = data["zip_metadata"]
+    if data.get("detail") == "groups":
+        entries = metadata["groups"]
+        rows = [(str(g["counts"]["added"]), str(g["counts"]["removed"]),
+                 str(g["counts"]["metadata_changed"]), str(g["counts"]["order_changed"]),
+                 display(g["path"])) for g in entries[:limit]]
+        return ("Added", "Removed", "Metadata", "Order", "Directory"), rows, len(entries)
+    changes = metadata["changes"]
+    rows = [(c["status"], ", ".join(c["fields"]) or "—",
+             "—" if c["content_changed"] is None else str(c["content_changed"]).lower(),
+             display(c["path"])) for c in changes[:limit]]
+    return ("ZIP change", "Fields", "Content changed", "Path"), rows, len(changes)
+
+
 def report_tables(data, limit):
     primary = table_data(data, limit)
-    if "compression" in data and data["command"] == "diff":
+    if data["command"] == "diff" and ("compression" in data or "zip_metadata" in data):
         if data.get("detail") == "summary":
             return []
-        return [("Content changes", primary), ("ZIP packing changes", packing_table(data, limit))]
+        tables = [("Content changes", primary)]
+        if "compression" in data:
+            tables.append(("ZIP packing changes", packing_table(data, limit)))
+        if "zip_metadata" in data:
+            tables.append(("ZIP metadata changes", zip_metadata_table(data, limit)))
+        return tables
     return [(None, primary)]
-
 
 def report_note(data):
     notes = []
@@ -225,6 +244,13 @@ def report_note(data):
         notes.append(f"Compressed file data: {signed(packing['delta_bytes'])}; "
                      + f"{counts['repacked']} repacked with unchanged contents; "
                      + f"other archive bytes: {signed(packing['non_file_delta_bytes']) if packing['non_file_delta_bytes'] is not None else 'n/a'}.")
+    if data["command"] == "diff" and "zip_metadata" in data:
+        metadata = data["zip_metadata"]
+        counts = metadata["counts"]
+        comment = metadata["archive_comment"]
+        notes.append(f"ZIP metadata: {counts['added']} added · {counts['removed']} removed · "
+                     f"{counts['metadata_changed']} metadata changed · {counts['order_changed']} order changed; "
+                     f"archive comment: {'n/a' if comment is None else 'changed' if comment['changed'] else 'unchanged'}.")
     if data["command"] == "compression":
         notes.append("Compressed sizes describe ZIP file entries; other bytes include headers, directory entries and archive metadata.")
     if data["command"] in ("manifest", "verify-manifest"):

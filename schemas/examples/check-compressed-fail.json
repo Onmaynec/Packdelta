@@ -1,0 +1,47 @@
+{
+  "schema_version": 1,
+  "command": "check",
+  "artifact": {
+    "name": "stored.zip",
+    "format": "zip",
+    "archive_bytes": 197,
+    "expanded_bytes": 3,
+    "file_count": 2
+  },
+  "passed": false,
+  "finding_counts": {
+    "max_compressed_bytes": 1,
+    "max_non_file_bytes": 1,
+    "path_max_compressed_bytes": 1
+  },
+  "findings": [
+    {
+      "rule": "max_compressed_bytes",
+      "path": null,
+      "message": "3 bytes exceeds 1 bytes; over by 2 bytes",
+      "actual": 3,
+      "limit": 1,
+      "unit": "bytes",
+      "excess": 2
+    },
+    {
+      "rule": "max_non_file_bytes",
+      "path": null,
+      "message": "194 bytes exceeds 0 bytes; over by 194 bytes",
+      "actual": 194,
+      "limit": 0,
+      "unit": "bytes",
+      "excess": 194
+    },
+    {
+      "rule": "path_max_compressed_bytes",
+      "path": null,
+      "message": "3 bytes exceeds 0 bytes; over by 3 bytes",
+      "actual": 3,
+      "limit": 0,
+      "unit": "bytes",
+      "pattern": "src/**",
+      "excess": 3
+    }
+  ]
+}

@@ -33,15 +33,18 @@ class PathBudget:
     pattern: str
     max_expanded_bytes: int | None = None
     max_growth_bytes: int | None = None
+    max_compressed_bytes: int | None = None
+    max_compressed_growth_bytes: int | None = None
 
     @classmethod
     def parse(cls, value):
-        if not isinstance(value, dict) or set(value) - {"pattern", "max_expanded_bytes", "max_growth_bytes"}:
+        limits = {"max_expanded_bytes", "max_growth_bytes", "max_compressed_bytes", "max_compressed_growth_bytes"}
+        if not isinstance(value, dict) or set(value) - ({"pattern"} | limits):
             raise PackError("invalid path_budgets entry")
-        if "pattern" not in value or not ({"max_expanded_bytes", "max_growth_bytes"} & value.keys()):
+        if "pattern" not in value or not (limits & value.keys()):
             raise PackError("each path budget requires a pattern and at least one limit")
         validate_pattern(value["pattern"])
-        for key in ("max_expanded_bytes", "max_growth_bytes"):
+        for key in sorted(limits):
             if key in value:
                 byte_limit(key, value[key])
         return cls(**value)
@@ -61,6 +64,20 @@ class Policy:
     deny_new_extensions: bool = False
     max_redundant_bytes: int | None = None
     max_duplicate_files: int | None = None
+    max_compressed_bytes: int | None = None
+    max_non_file_bytes: int | None = None
+    max_compressed_growth_bytes: int | None = None
+
+    @property
+    def packed_baseline(self):
+        return self.max_compressed_growth_bytes is not None or any(
+            budget.max_compressed_growth_bytes is not None for budget in self.path_budgets
+        )
+
+    @property
+    def packed_current(self):
+        return (self.packed_baseline or self.max_compressed_bytes is not None or self.max_non_file_bytes is not None
+                or any(budget.max_compressed_bytes is not None for budget in self.path_budgets))
 
     @classmethod
     def load(cls, path):
@@ -117,8 +134,9 @@ def numeric_finding(rule, actual, maximum, *, path=None, pattern=None, baseline=
     )
 
 
-def matching_bytes(inventory, pattern):
-    return sum(entry.size for entry in inventory.files if matches(entry.path, pattern))
+def matching_bytes(inventory, pattern, packed=None):
+    return sum((entry.size if packed is None else packed[entry.path][0])
+               for entry in inventory.files if matches(entry.path, pattern))
 
 
 def extension(path):
@@ -142,7 +160,11 @@ def new_extensions(inventory, baseline):
                       actual=count, limit=0, unit="files", extension=suffix)
 
 
-def check(inventory, policy, baseline=None):
+def check(inventory, policy, baseline=None, *, packed=None, baseline_packed=None):
+    if policy.packed_baseline and (baseline is None or baseline_packed is None):
+        raise PackError("compressed growth budgets require --baseline with a ZIP archive")
+    if policy.packed_current and (inventory.format != "zip" or packed is None):
+        raise PackError("compressed budgets require a ZIP archive")
     if baseline is None:
         if policy.max_growth_bytes is not None:
             raise PackError("max_growth_bytes requires --baseline")
@@ -171,6 +193,17 @@ def check(inventory, policy, baseline=None):
         ):
             if maximum is not None and actual > maximum:
                 findings.append(numeric_finding(rule, actual, maximum, unit=unit))
+    if policy.packed_current:
+        current_packed = sum(size for size, _ in packed.values())
+        old_packed = sum(size for size, _ in baseline_packed.values()) if baseline_packed is not None else None
+        for rule, actual, maximum, previous in (
+            ("max_compressed_bytes", current_packed, policy.max_compressed_bytes, None),
+            ("max_non_file_bytes", inventory.archive_bytes - current_packed, policy.max_non_file_bytes, None),
+            ("max_compressed_growth_bytes", current_packed - old_packed if old_packed is not None else None,
+             policy.max_compressed_growth_bytes, old_packed),
+        ):
+            if maximum is not None and actual > maximum:
+                findings.append(numeric_finding(rule, actual, maximum, baseline=previous))
     for budget in policy.path_budgets:
         current = matching_bytes(inventory, budget.pattern)
         maximum = budget.max_expanded_bytes
@@ -183,6 +216,18 @@ def check(inventory, policy, baseline=None):
             if growth > maximum:
                 findings.append(numeric_finding("path_max_growth_bytes", growth, maximum,
                                                 pattern=budget.pattern, baseline=previous))
+        if budget.max_compressed_bytes is not None or budget.max_compressed_growth_bytes is not None:
+            current_packed = matching_bytes(inventory, budget.pattern, packed)
+            maximum = budget.max_compressed_bytes
+            if maximum is not None and current_packed > maximum:
+                findings.append(numeric_finding("path_max_compressed_bytes", current_packed, maximum, pattern=budget.pattern))
+            maximum = budget.max_compressed_growth_bytes
+            if maximum is not None:
+                previous = matching_bytes(baseline, budget.pattern, baseline_packed)
+                growth = current_packed - previous
+                if growth > maximum:
+                    findings.append(numeric_finding("path_max_compressed_growth_bytes", growth, maximum,
+                                                    pattern=budget.pattern, baseline=previous))
     if policy.deny_new_extensions:
         findings.extend(new_extensions(inventory, baseline))
     required = set(policy.require)

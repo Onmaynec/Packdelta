@@ -29,7 +29,7 @@ jobs:
           github-token: ${{ github.token }}
       - name: Проверить сборку
         id: packdelta
-        uses: Onmaynec/packdelta@v0.7.0
+        uses: Onmaynec/packdelta@v0.8.0
         with:
           artifact: dist/app.zip
           baseline: ${{ inputs.baseline_run_id != '' && 'previous/inventory.json' || '' }}

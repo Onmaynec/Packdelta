@@ -22,16 +22,16 @@ Packdelta проверяет готовую сборку, которую пол�
 
 ## Установка
 
-Скачайте переносимый файл `packdelta-0.7.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
+Скачайте переносимый файл `packdelta-0.8.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
 
 ```sh
-python packdelta-0.7.0.pyz --help
+python packdelta-0.8.0.pyz --help
 ```
 
 Можно также установить готовый wheel-пакет:
 
 ```sh
-python -m pip install packdelta-0.7.0-py3-none-any.whl
+python -m pip install packdelta-0.8.0-py3-none-any.whl
 packdelta --version
 ```
 
@@ -79,6 +79,14 @@ packdelta diff old.zip new.zip --compressed --format html > report.html
 ```
 
 Для ZIP-контейнеров (включая wheel, APK и JAR) Packdelta показывает объём сжатых данных отдельных файлов и отдельно остальной объём архива. С флагом `--compressed` сравниваются также размеры и методы сжатия, даже если содержимое не изменилось. [Справочник по сжатию](docs/compression.md).
+
+### Воспроизводимость ZIP-сборок
+
+```sh
+packdelta diff old.zip new.zip --zip-metadata --compressed --fail-on-change
+```
+
+Новый режим показывает изменения временных меток, флагов, атрибутов, методов, дополнительных полей и порядка записей центрального каталога. Комментарии сравниваются без вывода их содержимого. Это диагностика причин различий, а не доказательство побайтовой воспроизводимости. [Справочник](docs/reproducibility.md).
 
 ### Сравнение без старого архива
 
@@ -207,12 +215,28 @@ packdelta check dist/app.zip --baseline previous.json --policy release-policy.js
 
 Первый лимит ограничивает логический объём лишних копий, второй — их количество (без первых экземпляров в каждой группе). Пустые дубликаты учитываются только в количестве.
 
+Для ZIP можно контролировать сжатый объём и остаток размера контейнера:
+
+```json
+{
+  "max_compressed_bytes": 20971520,
+  "max_non_file_bytes": 1048576,
+  "path_budgets": [
+    {"pattern": "assets/**", "max_compressed_bytes": 5242880}
+  ]
+}
+```
+
+Бюджеты прироста сжатых данных требуют старый ZIP-архив, поскольку сохранённый список `inspect` не хранит сведения об упаковке. [Все правила](docs/policy.md).
+
 После успешного прохождения политики можно сразу сохранить полный список для следующей сборки:
 
 ```sh
 packdelta check dist/app.zip --policy release-policy.json --save-inventory current.json
 packdelta validate-inventory current.json
 ```
+
+Для сохранения полного результата `check` независимо от нарушения политики добавьте `--save-report report.json`. Новый отчёт не заменяет существующий файл.
 
 Файл записывается атомарно, существующие файлы не заменяются. Подробности и пример передачи списка между выпусками: [сохранённые списки](docs/inventories.md). Все параметры, синтаксис шаблонов и примеры приведены в [справочнике политик](docs/policy.md).
 
@@ -221,13 +245,15 @@ packdelta validate-inventory current.json
 Добавьте шаг после сборки артефакта:
 
 ```yaml
-- uses: Onmaynec/packdelta@v0.7.0
+- uses: Onmaynec/packdelta@v0.8.0
   with:
     artifact: dist/app.zip
     policy: release-policy.json
+    report-output: packdelta-report.json
+    annotations: "true"
 ```
 
-Action скачивает zipapp указанной версии, сверяет SHA-256, проверяет сборку и добавляет отчёт в сводку задания. Нарушение политики приводит к ошибке шага. Подробнее: [параметры Action](docs/github-action.md), [пример workflow](examples/github-actions.yml).
+Action скачивает zipapp указанной версии, сверяет SHA-256, проверяет сборку и добавляет отчёт в сводку задания. Нарушение политики приводит к ошибке шага; полный JSON можно сохранить и загрузить как артефакт даже при коде 1. Подробнее: [параметры Action](docs/github-action.md), [пример workflow](examples/github-actions.yml).
 
 ## Отчёты
 

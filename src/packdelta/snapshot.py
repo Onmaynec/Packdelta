@@ -121,19 +121,30 @@ def read_input(source, *, limits=Limits(), strip=0, progress=None):
     return scan(path, limits=limits, strip=strip, progress=progress)
 
 
-def save_inventory(inventory, destination, *, source, limits=Limits()):
-    import tempfile
+def output_path(destination, *, sources=(), label="inventory"):
     import unicodedata
 
     target = Path(destination)
     if target.suffix.lower() != ".json" or any(unicodedata.category(c).startswith("C") for c in str(target)):
-        raise PackError("inventory output must be a .json path without control characters")
-    source = Path(source)
+        raise PackError(f"{label} output must be a .json path without control characters")
     try:
-        if source.is_dir() and target.resolve().is_relative_to(source.resolve()):
-            raise PackError("inventory output must be outside the scanned directory")
+        for source in map(Path, sources):
+            if source.is_dir() and target.resolve().is_relative_to(source.resolve()):
+                raise PackError(f"{label} output must be outside the scanned directory")
         if target.exists() or target.is_symlink():
-            raise PackError("inventory output already exists; choose a new path")
+            raise PackError(f"{label} output already exists; choose a new path")
+        if not target.parent.is_dir():
+            raise PackError(f"{label} output parent directory must exist")
+        return target
+    except (OSError, RuntimeError) as exc:
+        raise PackError(f"invalid {label} output: {exc}") from exc
+
+
+def save_json(report, destination, *, sources=(), limits=Limits(), label="inventory"):
+    import tempfile
+
+    target = output_path(destination, sources=sources, label=label)
+    try:
         maximum = min(MAX_JSON_BYTES, limits.archive_bytes)
         temp = None
         try:
@@ -141,13 +152,12 @@ def save_inventory(inventory, destination, *, source, limits=Limits()):
                                              mode="wb", delete=False) as stream:
                 temp = Path(stream.name)
                 encoder = json.JSONEncoder(indent=2, ensure_ascii=True)
-                report = {"schema_version": 1, "command": "inspect", "artifact": inventory.data()}
                 written = 0
                 for part in encoder.iterencode(report):
                     raw = part.encode("ascii")
                     written += len(raw)
                     if written + 1 > maximum:
-                        raise PackError("inventory JSON byte limit exceeded")
+                        raise PackError(f"{label} JSON byte limit exceeded")
                     stream.write(raw)
                 stream.write(b"\n")
                 stream.flush()
@@ -157,4 +167,9 @@ def save_inventory(inventory, destination, *, source, limits=Limits()):
             if temp is not None:
                 temp.unlink(missing_ok=True)
     except (OSError, RuntimeError) as exc:
-        raise PackError(f"unable to save inventory: {exc}") from exc
+        raise PackError(f"unable to save {label}: {exc}") from exc
+
+
+def save_inventory(inventory, destination, *, source, limits=Limits()):
+    save_json({"schema_version": 1, "command": "inspect", "artifact": inventory.data()},
+              destination, sources=(source,), limits=limits)

@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Onmaynec/packdelta/raw/v0.7.0/schemas/report-v1.schema.json",
+  "$id": "https://github.com/Onmaynec/packdelta/raw/v0.8.0/schemas/report-v1.schema.json",
   "title": "JSON-отчёты Packdelta, версия схемы 1",
   "description": "Структура отчётов CLI. Дополнительные поля разрешены; смысловые проверки выполняет Packdelta.",
   "oneOf": [
@@ -953,6 +953,9 @@
         },
         "compression": {
           "$ref": "#/$defs/packingDiff"
+        },
+        "zip_metadata": {
+          "$ref": "#/$defs/zipMetadataDiff"
         }
       },
       "required": [
@@ -975,6 +978,20 @@
               }
             },
             "compression": {
+              "required": [
+                "changes"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "groups"
+                    ]
+                  }
+                ]
+              }
+            },
+            "zip_metadata": {
               "required": [
                 "changes"
               ],
@@ -1033,6 +1050,22 @@
                   }
                 ]
               }
+            },
+            "zip_metadata": {
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "changes"
+                    ]
+                  },
+                  {
+                    "required": [
+                      "groups"
+                    ]
+                  }
+                ]
+              }
             }
           },
           "required": [
@@ -1076,6 +1109,20 @@
               }
             },
             "compression": {
+              "required": [
+                "groups"
+              ],
+              "not": {
+                "anyOf": [
+                  {
+                    "required": [
+                      "changes"
+                    ]
+                  }
+                ]
+              }
+            },
+            "zip_metadata": {
               "required": [
                 "groups"
               ],
@@ -1883,6 +1930,346 @@
         "finding_counts",
         "findings"
       ]
+    },
+    "zipMetadataEntry": {
+      "type": "object",
+      "properties": {
+        "directory": {
+          "type": "boolean"
+        },
+        "timestamp": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 6,
+          "maxItems": 6
+        },
+        "method": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "flags": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "create_system": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "create_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "extract_version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "external_attr": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "internal_attr": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "comment_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "extra_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "common_order": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "directory",
+        "timestamp",
+        "method",
+        "flags",
+        "create_system",
+        "create_version",
+        "extract_version",
+        "external_attr",
+        "internal_attr",
+        "comment_bytes",
+        "extra_bytes",
+        "common_order"
+      ]
+    },
+    "zipMetadataCounts": {
+      "type": "object",
+      "properties": {
+        "added": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "removed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "metadata_changed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "order_changed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "added",
+        "removed",
+        "metadata_changed",
+        "order_changed"
+      ]
+    },
+    "zipMetadataGroup": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "counts": {
+          "$ref": "#/$defs/zipMetadataCounts"
+        }
+      },
+      "required": [
+        "path",
+        "counts"
+      ]
+    },
+    "zipMetadataChange": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "added",
+            "removed",
+            "changed"
+          ]
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "timestamp",
+              "method",
+              "flags",
+              "create_system",
+              "create_version",
+              "extract_version",
+              "external_attr",
+              "internal_attr",
+              "comment",
+              "extra",
+              "order"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/zipMetadataEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/zipMetadataEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "content_changed": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "fields",
+        "before",
+        "after",
+        "content_changed"
+      ],
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "added"
+            },
+            "before": {
+              "type": "null"
+            },
+            "after": {
+              "$ref": "#/$defs/zipMetadataEntry"
+            },
+            "content_changed": {
+              "type": "null"
+            },
+            "fields": {
+              "maxItems": 0
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after",
+            "content_changed",
+            "fields"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "removed"
+            },
+            "before": {
+              "$ref": "#/$defs/zipMetadataEntry"
+            },
+            "after": {
+              "type": "null"
+            },
+            "content_changed": {
+              "type": "null"
+            },
+            "fields": {
+              "maxItems": 0
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after",
+            "content_changed",
+            "fields"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "status": {
+              "const": "changed"
+            },
+            "before": {
+              "$ref": "#/$defs/zipMetadataEntry"
+            },
+            "after": {
+              "$ref": "#/$defs/zipMetadataEntry"
+            },
+            "content_changed": {
+              "type": "boolean"
+            },
+            "fields": {
+              "minItems": 1
+            }
+          },
+          "required": [
+            "status",
+            "before",
+            "after",
+            "content_changed",
+            "fields"
+          ]
+        }
+      ]
+    },
+    "zipMetadataDiff": {
+      "type": "object",
+      "properties": {
+        "counts": {
+          "$ref": "#/$defs/zipMetadataCounts"
+        },
+        "common_entries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "archive_comment": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "before_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "after_bytes": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "changed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "before_bytes",
+                "after_bytes",
+                "changed"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "changes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/zipMetadataChange"
+          }
+        },
+        "groups": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/zipMetadataGroup"
+          }
+        }
+      },
+      "required": [
+        "counts",
+        "common_entries",
+        "archive_comment"
+      ],
+      "not": {
+        "required": [
+          "changes",
+          "groups"
+        ]
+      }
     }
   }
 }

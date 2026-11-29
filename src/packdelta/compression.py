@@ -9,9 +9,9 @@ from .selection import summary
 STATUSES = ("added", "removed", "changed", "repacked")
 
 
-def read_zip(source, *, limits, strip=0, progress=None):
+def read_zip(source, *, limits, strip=0, progress=None, zip_metadata=None):
     packed = {}
-    inventory = scan(source, limits=limits, strip=strip, progress=progress, packed=packed)
+    inventory = scan(source, limits=limits, strip=strip, progress=progress, packed=packed, zip_metadata=zip_metadata)
     if any(size < 0 for size, _ in packed.values()) or sum(size for size, _ in packed.values()) > inventory.archive_bytes:
         raise PackError("invalid compressed sizes in ZIP directory")
     return inventory, packed

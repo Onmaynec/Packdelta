@@ -32,3 +32,5 @@ jobs:
       - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --compressed --summary-only --format json
       - run: packdelta manifest demo app-v1.zip app-v2.zip --output demo/manifest.json --format json
       - run: packdelta verify-manifest demo demo/manifest.json app-v1.zip app-v2.zip --format json
+      - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --zip-metadata --compressed --group-by 1 --format json
+      - run: packdelta check demo/app-v1.zip --baseline demo/app-v1.zip --strip-components 1 --strip-baseline 1 --policy examples/compressed-policy.json --save-report demo/check-report.json --format markdown
