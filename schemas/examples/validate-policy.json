@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "command": "validate-policy",
+  "valid": true,
+  "baseline_required": false,
+  "artifact_format": "zip",
+  "baseline_format": "any"
+}

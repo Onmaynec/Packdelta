@@ -15,6 +15,7 @@
 | `metadata-diff` | [npm](../schemas/examples/metadata-diff-npm.json), [wheel](../schemas/examples/metadata-diff-wheel.json) |
 | `verify-wheel` | [Успех](../schemas/examples/verify-wheel.json), [несоответствие RECORD](../schemas/examples/verify-wheel-fail.json) |
 | `duplicates` | [Полный](../schemas/examples/duplicates.json), [с фильтром](../schemas/examples/duplicates-filtered.json) |
+| `validate-policy` (ветка разработки) | [Требования политики](../schemas/examples/validate-policy.json) |
 | `validate-inventory` | [Успех](../schemas/examples/validate-inventory.json) |
 | `compression` | [Полный](../schemas/examples/compression.json), [краткий с фильтром](../schemas/examples/compression-summary.json) |
 | `diff --zip-metadata` | [Подробный](../schemas/examples/diff-zip-metadata.json), [группы и сжатие](../schemas/examples/diff-zip-metadata-groups.json), [краткий](../schemas/examples/diff-zip-metadata-summary.json) |

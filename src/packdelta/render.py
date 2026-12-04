@@ -66,6 +66,10 @@ def summary(data):
     if kind == "duplicates":
         return (display(data["artifact"]["name"]), f"{data['group_count']:,} duplicate groups",
                 f"{data['duplicate_files']:,} redundant copies · {size(data['redundant_bytes'])} logical bytes")
+    if kind == "validate-policy":
+        return ("Policy configuration", "VALID",
+                f"Artifact: {data['artifact_format']} · Baseline: "
+                f"{'required' if data['baseline_required'] else 'optional'} ({data['baseline_format']})")
     if kind == "validate-inventory":
         return (display(data["artifact"]["name"]), "VALID",
                 f"{data['artifact']['file_count']:,} files · {size(data['artifact']['expanded_bytes'])}")
@@ -179,7 +183,7 @@ def table_data(data, limit=None):
             rows.append((str(group["file_count"]), size(group["size"]), size(group["redundant_bytes"]),
                          group["sha256"][:12], paths))
         return ("Copies", "File bytes", "Redundant", "SHA-256", "Paths"), rows, len(groups)
-    if command == "validate-inventory":
+    if command in ("validate-inventory", "validate-policy"):
         return (), [], 0
     if command == "metadata-diff":
         changes = data["changes"]
@@ -305,7 +309,7 @@ def text_report(data, limit):
             widths = [min(80, max(len(header), *(len(row[i]) for row in rows))) for i, header in enumerate(headers[:-1])]
             for row in [headers, *rows]:
                 lines.append("  ".join([*(value.ljust(width) for value, width in zip(row[:-1], widths)), row[-1]]))
-        elif data.get("detail") != "summary" and data["command"] != "validate-inventory":
+        elif data.get("detail") != "summary" and data["command"] not in ("validate-inventory", "validate-policy"):
             if data["command"] == "duplicates":
                 lines.append("No duplicate groups.")
             else:
@@ -359,7 +363,7 @@ def html_report(data, limit):
             table_parts.append(f'<div class="scroll"><table><thead><tr>{headings}</tr></thead><tbody>{body}</tbody></table></div>')
         if title and not rows:
             table_parts.append("<p>No changes.</p>")
-    more = "Summary only" if data.get("detail") == "summary" or data["command"] == "validate-inventory" else f"{shown:,} / {total:,} entries"
+    more = "Summary only" if data.get("detail") == "summary" or data["command"] in ("validate-inventory", "validate-policy") else f"{shown:,} / {total:,} entries"
     note = report_note(data)
     note_html = f'<p class="muted">{esc(note)}</p>' if note else ""
     table_html = "".join(table_parts)

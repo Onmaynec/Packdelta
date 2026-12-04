@@ -87,6 +87,7 @@ def reports(root):
     checked = report("check", packed_old, "--policy", policy, "--save-report", output, code=1)
     assert checked == json.loads(output.read_text(encoding="utf-8"))
     yield "check-compressed-fail", checked
+    yield "validate-policy", report("validate-policy", policy)
     artifacts = root / "release"
     artifacts.mkdir()
     (artifacts / "a.bin").write_bytes(b"first")

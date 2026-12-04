@@ -1,0 +1,148 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Onmaynec/packdelta/raw/main/schemas/policy-v1.schema.json",
+  "title": "Политика Packdelta, формат 1",
+  "description": "Структурная проверка. Полная проверка путей, дублирующихся ключей JSON и шаблонов выполняется validate-policy.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "max_expanded_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_archive_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_file_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_growth_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_redundant_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_duplicate_files": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_compressed_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_non_file_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_compressed_growth_bytes": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "deny_sensitive_paths": {
+      "type": "boolean",
+      "default": true
+    },
+    "deny_new_extensions": {
+      "type": "boolean",
+      "default": false
+    },
+    "require": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/pattern"
+      },
+      "default": []
+    },
+    "forbid": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/pattern"
+      },
+      "default": []
+    },
+    "allow_sensitive": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/pattern"
+      },
+      "default": []
+    },
+    "path_budgets": {
+      "type": "array",
+      "maxItems": 100,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/pathBudget"
+      },
+      "default": []
+    }
+  },
+  "$defs": {
+    "pattern": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^(?!\\.{1,2}(?:/|$))[^/\\\\:\\x00-\\x1f\\x7f]+(?:/(?!\\.{1,2}(?:/|$))[^/\\\\:\\x00-\\x1f\\x7f]+){0,99}$"
+    },
+    "pathBudget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "pattern"
+      ],
+      "properties": {
+        "pattern": {
+          "$ref": "#/$defs/pattern"
+        },
+        "max_expanded_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_growth_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_compressed_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_compressed_growth_bytes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "max_expanded_bytes"
+          ]
+        },
+        {
+          "required": [
+            "max_growth_bytes"
+          ]
+        },
+        {
+          "required": [
+            "max_compressed_bytes"
+          ]
+        },
+        {
+          "required": [
+            "max_compressed_growth_bytes"
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -105,6 +105,10 @@ def parser():
     validate = commands.add_parser("validate-inventory", help="validate a complete saved inventory")
     validate.add_argument("inventory")
     common(validate)
+    validate_policy = commands.add_parser("validate-policy", help="validate policy and report input requirements without scanning")
+    validate_policy.add_argument("policy", type=Path)
+    validate_policy.add_argument("--format", choices=("text", "json", "markdown", "html"), default="text")
+    validate_policy.add_argument("--limit", type=positive, default=50)
     compression = commands.add_parser("compression", help="inspect ZIP compressed sizes and methods")
     compression.add_argument("artifact")
     compression.add_argument("--strip-components", type=non_negative, default=0)
@@ -131,6 +135,10 @@ def parser():
 
 
 def execute(args):
+    if args.command == "validate-policy":
+        policy = Policy.load(args.policy)
+        return {"schema_version": 1, "command": "validate-policy", "valid": True,
+                **policy.requirements()}, 0
     limits = Limits(args.max_entries, args.max_member_bytes, args.max_total_bytes, args.max_input_bytes)
     def progress(label):
         return Progress(label) if args.progress else None

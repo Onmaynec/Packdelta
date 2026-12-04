@@ -34,3 +34,14 @@ jobs:
       - run: packdelta verify-manifest demo demo/manifest.json app-v1.zip app-v2.zip --format json
       - run: packdelta diff demo/app-v1.zip demo/app-v2.zip --zip-metadata --compressed --group-by 1 --format json
       - run: packdelta check demo/app-v1.zip --baseline demo/app-v1.zip --strip-components 1 --strip-baseline 1 --policy examples/compressed-policy.json --save-report demo/check-report.json --format markdown
+  package:
+    name: Проверка wheel, zipapp и контракта версии
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install "setuptools>=77" wheel
+      - run: python scripts/build_release.py
+      - run: python scripts/test_release_contract.py

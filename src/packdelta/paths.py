@@ -78,7 +78,7 @@ def matches(path: str, pattern: str) -> bool:
 def validate_pattern(pattern):
     if not isinstance(pattern, str) or not pattern or len(pattern) > 1024:
         raise PackError("patterns must be non-empty strings of at most 1024 characters")
-    if any(c in pattern for c in ("\\", ":", "\x00")) or any(
+    if any(unicodedata.category(c).startswith("C") or c in ("\\", ":") for c in pattern) or any(
         part in ("", ".", "..") for part in pattern.split("/")
     ):
         raise PackError(f"invalid pattern: {pattern!r}")

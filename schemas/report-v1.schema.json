@@ -39,6 +39,9 @@
     },
     {
       "$ref": "#/$defs/manifestDiffReport"
+    },
+    {
+      "$ref": "#/$defs/validatePolicyReport"
     }
   ],
   "$defs": {
@@ -2512,6 +2515,61 @@
           "required": [
             "entries"
           ]
+        }
+      }
+    },
+    "validatePolicyReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "validate-policy"
+        },
+        "valid": {
+          "const": true
+        },
+        "baseline_required": {
+          "type": "boolean"
+        },
+        "artifact_format": {
+          "enum": [
+            "any",
+            "archive",
+            "zip"
+          ]
+        },
+        "baseline_format": {
+          "enum": [
+            "any",
+            "zip"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "valid",
+        "baseline_required",
+        "artifact_format",
+        "baseline_format"
+      ],
+      "if": {
+        "properties": {
+          "baseline_format": {
+            "const": "zip"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "baseline_required": {
+            "const": true
+          },
+          "artifact_format": {
+            "const": "zip"
+          }
         }
       }
     }

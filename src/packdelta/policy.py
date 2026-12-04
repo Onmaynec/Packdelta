@@ -79,6 +79,18 @@ class Policy:
         return (self.packed_baseline or self.max_compressed_bytes is not None or self.max_non_file_bytes is not None
                 or any(budget.max_compressed_bytes is not None for budget in self.path_budgets))
 
+    @property
+    def baseline_required(self):
+        return (self.packed_baseline or self.max_growth_bytes is not None or self.deny_new_extensions
+                or any(budget.max_growth_bytes is not None for budget in self.path_budgets))
+
+    def requirements(self):
+        return {
+            "baseline_required": self.baseline_required,
+            "artifact_format": "zip" if self.packed_current else "archive" if self.max_archive_bytes is not None else "any",
+            "baseline_format": "zip" if self.packed_baseline else "any",
+        }
+
     @classmethod
     def load(cls, path):
         try:
@@ -107,6 +119,8 @@ class Policy:
                     raise PackError(f"{key} must be an array of at most 100 patterns")
                 for pattern in value:
                     validate_pattern(pattern)
+                if len(set(value)) != len(value):
+                    raise PackError(f"duplicate pattern in {key}")
                 data[key] = tuple(value)
             if key == "path_budgets":
                 if not isinstance(value, list) or len(value) > 100:
