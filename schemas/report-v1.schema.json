@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/Onmaynec/packdelta/raw/v0.8.0/schemas/report-v1.schema.json",
+  "$id": "https://github.com/Onmaynec/packdelta/raw/main/schemas/report-v1.schema.json",
   "title": "JSON-отчёты Packdelta, версия схемы 1",
   "description": "Структура отчётов CLI. Дополнительные поля разрешены; смысловые проверки выполняет Packdelta.",
   "oneOf": [
@@ -36,6 +36,9 @@
     },
     {
       "$ref": "#/$defs/verifyManifestReport"
+    },
+    {
+      "$ref": "#/$defs/manifestDiffReport"
     }
   ],
   "$defs": {
@@ -2269,6 +2272,247 @@
           "changes",
           "groups"
         ]
+      }
+    },
+    "manifestDiffEntry": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "added",
+            "removed",
+            "modified",
+            "unchanged"
+          ]
+        },
+        "before": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/manifestEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/manifestEntry"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "delta_bytes": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "path",
+        "status",
+        "before",
+        "after",
+        "delta_bytes"
+      ],
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "added"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "before": {
+                "type": "null"
+              },
+              "after": {
+                "$ref": "#/$defs/manifestEntry"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "removed"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "before": {
+                "$ref": "#/$defs/manifestEntry"
+              },
+              "after": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "modified"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "before": {
+                "$ref": "#/$defs/manifestEntry"
+              },
+              "after": {
+                "$ref": "#/$defs/manifestEntry"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unchanged"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "before": {
+                "$ref": "#/$defs/manifestEntry"
+              },
+              "after": {
+                "$ref": "#/$defs/manifestEntry"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "manifestDiffReport": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 1
+        },
+        "command": {
+          "const": "manifest-diff"
+        },
+        "detail": {
+          "enum": [
+            "full",
+            "summary"
+          ]
+        },
+        "before": {
+          "type": "object",
+          "properties": {
+            "file_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "total_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "file_count",
+            "total_bytes"
+          ]
+        },
+        "after": {
+          "type": "object",
+          "properties": {
+            "file_count": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "total_bytes": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "file_count",
+            "total_bytes"
+          ]
+        },
+        "delta_bytes": {
+          "type": "integer"
+        },
+        "counts": {
+          "type": "object",
+          "properties": {
+            "added": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "removed": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "modified": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "unchanged": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "added",
+            "removed",
+            "modified",
+            "unchanged"
+          ]
+        },
+        "entries": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/manifestDiffEntry"
+          },
+          "minItems": 1
+        }
+      },
+      "required": [
+        "schema_version",
+        "command",
+        "detail",
+        "before",
+        "after",
+        "delta_bytes",
+        "counts"
+      ],
+      "if": {
+        "properties": {
+          "detail": {
+            "const": "full"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "entries"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "entries"
+          ]
+        }
       }
     }
   }

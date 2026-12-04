@@ -55,6 +55,11 @@ def summary(data):
                 f"{size(artifact['expanded_bytes'])} expanded · {ratio} ratio · {size(data['non_file_bytes'])} other archive bytes")
     if kind == "manifest":
         return ("SHA-256 manifest", f"{data['file_count']:,} files", f"{size(data['total_bytes'])} total")
+    if kind == "manifest-diff":
+        counts = data["counts"]
+        return (f"Manifest: {data['before']['file_count']:,} → {data['after']['file_count']:,} files",
+                f"{signed(data['delta_bytes'])} total",
+                " · ".join(f"{counts[key]} {key}" for key in ("added", "removed", "modified", "unchanged")))
     if kind == "verify-manifest":
         return ("SHA-256 manifest", "PASS" if data["passed"] else "FAIL",
                 f"{data['verified_files']:,} / {data['file_count']:,} verified · {len(data['findings'])} findings")
@@ -155,6 +160,15 @@ def table_data(data, limit=None):
         entries = data["files"]
         rows = [(size(e["size"]), e["sha256"], display(e["path"])) for e in entries[:limit]]
         return ("Bytes", "SHA-256", "Path"), rows, len(entries)
+    if command == "manifest-diff":
+        if data["detail"] == "summary":
+            return (), [], 0
+        entries = data["entries"]
+        rows = [(e["status"], size(e["before"]["size"]) if e["before"] else "—",
+                 size(e["after"]["size"]) if e["after"] else "—", signed(e["delta_bytes"]),
+                 e["before"]["sha256"] if e["before"] else "—",
+                 e["after"]["sha256"] if e["after"] else "—", display(e["path"])) for e in entries[:limit]]
+        return ("Change", "Before", "After", "Delta", "SHA-256 before", "SHA-256 after", "Path"), rows, len(entries)
     if command == "duplicates":
         groups = data["groups"]
         rows = []
@@ -253,7 +267,7 @@ def report_note(data):
                      f"archive comment: {'n/a' if comment is None else 'changed' if comment['changed'] else 'unchanged'}.")
     if data["command"] == "compression":
         notes.append("Compressed sizes describe ZIP file entries; other bytes include headers, directory entries and archive metadata.")
-    if data["command"] in ("manifest", "verify-manifest"):
+    if data["command"] in ("manifest", "verify-manifest", "manifest-diff"):
         notes.append("Checksums verify file integrity, not publisher identity.")
     if data["command"] in ("check", "verify-wheel", "verify-manifest"):
         counts = data.get("finding_counts", {})

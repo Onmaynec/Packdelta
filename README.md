@@ -161,6 +161,8 @@ packdelta duplicates inventory.json --include "assets/**" --fail-on-duplicates
 ```sh
 packdelta manifest dist app.zip app.whl --output release.json --format json
 packdelta verify-manifest dist release.json app.zip app.whl
+# В текущей ветке разработки:
+packdelta manifest-diff old-release.json release.json --summary-only
 ```
 
 Укажите корневой каталог и относительные имена готовых файлов. Манифест хранит размеры и SHA-256 каждого файла, созданный список можно передать вместе с релизом. Проверка обнаруживает отсутствующие, изменённые и лишние в заданном списке файлы. Манифест не является цифровой подписью. [Подробности и пример CI](docs/manifests.md).

@@ -1,0 +1,59 @@
+{
+  "schema_version": 1,
+  "command": "manifest-diff",
+  "detail": "full",
+  "before": {
+    "file_count": 2,
+    "total_bytes": 11
+  },
+  "after": {
+    "file_count": 2,
+    "total_bytes": 13
+  },
+  "delta_bytes": 2,
+  "counts": {
+    "added": 1,
+    "removed": 1,
+    "modified": 1,
+    "unchanged": 0
+  },
+  "entries": [
+    {
+      "path": "a.bin",
+      "status": "modified",
+      "before": {
+        "path": "a.bin",
+        "size": 5,
+        "sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+      },
+      "after": {
+        "path": "a.bin",
+        "size": 8,
+        "sha256": "b80012851cf027c6d8adda328907d400c95773958fb4fec3e544a02cd5eeab0e"
+      },
+      "delta_bytes": 3
+    },
+    {
+      "path": "b.bin",
+      "status": "removed",
+      "before": {
+        "path": "b.bin",
+        "size": 6,
+        "sha256": "16367aacb67a4a017c8da8ab95682ccb390863780f7114dda0a0e0c55644c7c4"
+      },
+      "after": null,
+      "delta_bytes": -6
+    },
+    {
+      "path": "c.bin",
+      "status": "added",
+      "before": null,
+      "after": {
+        "path": "c.bin",
+        "size": 5,
+        "sha256": "279b8a60f444fa8b6275687ce7e44363d97f72f88e4a3285baf0d9ed812e4061"
+      },
+      "delta_bytes": 5
+    }
+  ]
+}

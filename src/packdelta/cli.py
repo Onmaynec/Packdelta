@@ -121,6 +121,12 @@ def parser():
     verify_manifest.add_argument("manifest_file", type=Path)
     verify_manifest.add_argument("files", nargs="*", help="optional exact list of expected relative paths")
     common(verify_manifest)
+    manifest_diff = commands.add_parser("manifest-diff", help="compare two release manifests without reading artifacts")
+    manifest_diff.add_argument("before", type=Path)
+    manifest_diff.add_argument("after", type=Path)
+    manifest_diff.add_argument("--summary-only", action="store_true")
+    manifest_diff.add_argument("--fail-on-change", action="store_true")
+    common(manifest_diff)
     return root
 
 
@@ -129,7 +135,7 @@ def execute(args):
     def progress(label):
         return Progress(label) if args.progress else None
 
-    if args.command in ("manifest", "verify-manifest"):
+    if args.command in ("manifest", "verify-manifest", "manifest-diff"):
         from .manifest import execute_manifest
 
         return execute_manifest(args, limits, progress("files"))

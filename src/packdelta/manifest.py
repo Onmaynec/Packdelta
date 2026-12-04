@@ -243,12 +243,46 @@ def verify_manifest(root, manifest, names, *, limits, progress=None):
     }
 
 
+def diff_manifests(before_path, after_path, *, limits, summary_only=False):
+    """Compare strictly validated manifests without opening any listed artifacts."""
+    before = load_manifest(before_path, limits)
+    after = load_manifest(after_path, limits)
+    old = {entry["path"]: entry for entry in before["files"]}
+    new = {entry["path"]: entry for entry in after["files"]}
+    counts = dict.fromkeys(("added", "removed", "modified", "unchanged"), 0)
+    entries = []
+    for path in sorted(old.keys() | new.keys()):
+        previous, current = old.get(path), new.get(path)
+        status = ("added" if previous is None else "removed" if current is None else
+                  "unchanged" if previous == current else "modified")
+        counts[status] += 1
+        if not summary_only:
+            entries.append({
+                "path": path, "status": status, "before": previous, "after": current,
+                "delta_bytes": (current["size"] if current else 0) - (previous["size"] if previous else 0),
+            })
+    report = {
+        "schema_version": 1, "command": "manifest-diff",
+        "detail": "summary" if summary_only else "full",
+        "before": {key: before[key] for key in ("file_count", "total_bytes")},
+        "after": {key: after[key] for key in ("file_count", "total_bytes")},
+        "delta_bytes": after["total_bytes"] - before["total_bytes"], "counts": counts,
+    }
+    if not summary_only:
+        report["entries"] = entries
+    return report
+
+
 def execute_manifest(args, limits, progress):
     try:
         if args.command == "manifest":
             report = create_manifest(args.root, args.files, limits=limits, progress=progress)
             save_manifest(report, args.output, limits)
             return report, 0
+        if args.command == "manifest-diff":
+            report = diff_manifests(args.before, args.after, limits=limits, summary_only=args.summary_only)
+            changed = any(report["counts"][key] for key in ("added", "removed", "modified"))
+            return report, int(args.fail_on_change and changed)
         report = verify_manifest(args.root, args.manifest_file, args.files, limits=limits, progress=progress)
         return report, int(not report["passed"])
     except (OSError, ValueError, RecursionError, OverflowError) as exc:

@@ -96,6 +96,11 @@ def reports(root):
     yield "verify-manifest", report("verify-manifest", artifacts, manifest)
     (artifacts / "a.bin").write_bytes(b"modified")
     yield "verify-manifest-fail", report("verify-manifest", artifacts, manifest, "a.bin", "extra", code=1)
+    (artifacts / "c.bin").write_bytes(b"added")
+    after = root / "release-after.json"
+    report("manifest", artifacts, "a.bin", "c.bin", "--output", after)
+    yield "manifest-diff", report("manifest-diff", manifest, after, "--fail-on-change", code=1)
+    yield "manifest-diff-summary", report("manifest-diff", manifest, after, "--summary-only")
 
 
 class JSONContractTests(unittest.TestCase):
@@ -166,6 +171,16 @@ class JSONContractTests(unittest.TestCase):
         invalid.append(bad)
         bad = example("diff-zip-metadata")
         del bad["zip_metadata"]["changes"][0]["before"]["timestamp"]
+        invalid.append(bad)
+        bad = example("manifest-diff-summary")
+        bad["entries"] = []
+        invalid.append(bad)
+        bad = example("manifest-diff")
+        del bad["entries"]
+        invalid.append(bad)
+        bad = example("manifest-diff")
+        next(e for e in bad["entries"] if e["status"] == "added")["before"] = next(
+            e["after"] for e in bad["entries"] if e["status"] == "added")
         invalid.append(bad)
         for i, bad in enumerate(invalid):
             with self.subTest(case=i):
