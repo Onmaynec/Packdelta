@@ -1,0 +1,58 @@
+name: Ревизия слитых релизных веток
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/revision-branch-cleanup.yml']
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: revision-branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Удалить только подтверждённые слитые и тегированные ветки
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main --tags
+          # Never delete main, another branch, or a head changed after the audit.
+          while read -r branch expected; do
+            [[ "$branch" =~ ^release/v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            remote_ref="refs/heads/$branch"
+            current="$(git ls-remote --heads origin "$remote_ref" | cut -f1)"
+            if [[ -z "$current" ]]; then
+              echo "Already absent: $branch"
+              continue
+            fi
+            test "$current" = "$expected"
+            git merge-base --is-ancestor "$expected" origin/main
+            tag="${branch#release/}"
+            test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$expected"
+            encoded="$(jq -rn --arg ref "$branch" '$ref|@uri')"
+            test "$(gh api "/repos/$GITHUB_REPOSITORY/branches/$encoded" --jq .protected)" = "false"
+            test "$(gh api -X GET "/repos/$GITHUB_REPOSITORY/pulls" -f state=open -f "head=$GITHUB_REPOSITORY_OWNER:$branch" --jq length)" = "0"
+            test "$(gh api -X GET "/repos/$GITHUB_REPOSITORY/pulls" -f state=open -f "base=$branch" --jq length)" = "0"
+            git push --force-with-lease="$remote_ref:$expected" origin ":$remote_ref"
+            echo "Removed $branch ($expected); preserved by main and $tag"
+          done <<'BRANCHES'
+          release/v0.1.0 bfab374be3f82939963d9d7c9481f432b91095cb
+          release/v0.2.0 e260a1970016ab7378ce447234d44fe9557d18ba
+          release/v0.2.1 ef2b43e201ab52819716172d3d301003b53318a5
+          release/v0.3.0 3a80d5ffb2980e37f8b2e6ef10094a198fd34c89
+          release/v0.4.0 2124e3e4d1c475c8300be24639dad327f8e78ddc
+          release/v0.5.0 78f1aefee83361409740662b8b0b0f8f68f39b20
+          release/v0.6.0 a5260d9fff6c380471eb3585da3ba3b644d2ee7f
+          release/v0.7.0 2c0d71c63e1fbd72e57ba6a4b680abd8b0e33356
+          release/v0.8.0 8e99446f574179169d6b4e8b244f6dc7e4973d64
+          BRANCHES
