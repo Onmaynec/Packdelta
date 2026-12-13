@@ -158,19 +158,22 @@ def collect_zip(archive, collector):
         kind = stat.S_IFMT(mode)
         if kind not in (0, stat.S_IFREG, stat.S_IFDIR):
             raise PackError(f"unsupported member type: {raw!r}")
+        if item.flag_bits & 1:
+            raise PackError(f"encrypted member is unsupported: {raw!r}")
+        if item.compress_type == zipfile.ZIP_STORED and item.compress_size != item.file_size:
+            raise PackError(f"inconsistent stored member size: {raw!r}")
         if item.is_dir():
-            if kind == stat.S_IFREG:
+            if kind == stat.S_IFREG or item.file_size != 0:
                 raise PackError(f"invalid directory metadata: {raw!r}")
+            with archive.open(item) as stream:
+                if stream.read(1):
+                    raise PackError(f"unexpected directory data: {raw!r}")
             collector.member(raw, True)
             if collector.zip_metadata is not None:
                 collector.zip_metadata.record(item, collector.strip)
             continue
         if kind == stat.S_IFDIR:
             raise PackError(f"invalid directory metadata: {raw!r}")
-        if item.flag_bits & 1:
-            raise PackError(f"encrypted member is unsupported: {raw!r}")
-        if collector.packed is not None and item.compress_type == zipfile.ZIP_STORED and item.compress_size != item.file_size:
-            raise PackError(f"inconsistent stored member size: {raw!r}")
         executable = bool(mode & 0o111) if mode else None
         with archive.open(item) as stream:
             collector.member(raw, False, item.file_size, stream, executable,
@@ -218,17 +221,38 @@ class BoundedTarInfo(tarfile.TarInfo):
         raise PackError("sparse tar members are unsupported")
 
 
-def tar_inventory(path, collector):
+def tar_inventory(path, collector, info):
     lower = path.name.lower()
     opener = (
-        gzip.open if lower.endswith((".tar.gz", ".tgz")) else
-        bz2.open if lower.endswith((".tar.bz2", ".tbz2")) else
-        lzma.open if lower.endswith((".tar.xz", ".txz")) else open
+        gzip.GzipFile if lower.endswith((".tar.gz", ".tgz")) else
+        bz2.BZ2File if lower.endswith((".tar.bz2", ".tbz2")) else
+        lzma.LZMAFile if lower.endswith((".tar.xz", ".txz")) else None
     )
     maximum = collector.limits.total_bytes + collector.limits.entries * 1024 + 64 * 1024**2
-    with opener(path, "rb") as stream:
-        reader = TarReader(stream, maximum)
-        read_tar(reader, collector)
+    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    with os.fdopen(os.open(path, flags), "rb") as raw:
+        actual = os.fstat(raw.fileno())
+        if not same_file(info, actual):
+            raise PackError("archive changed during open")
+
+        def consume(stream):
+            reader = TarReader(stream, maximum)
+            read_tar(reader, collector)
+            # TAR may end before the compression trailer. Read through EOF within
+            # the same decoded-byte budget so the decoder can validate its trailer.
+            while reader.read(CHUNK):
+                pass
+
+        if opener is gzip.GzipFile:
+            with opener(fileobj=raw, mode="rb") as stream:
+                consume(stream)
+        elif opener is not None:
+            with opener(raw, "rb") as stream:
+                consume(stream)
+        else:
+            consume(raw)
+        if not same_file(actual, os.fstat(raw.fileno())) or not same_file(info, path.lstat()):
+            raise PackError("archive changed during scan")
 
 
 def read_tar(reader, collector):
@@ -272,7 +296,7 @@ def scan(source, *, limits=Limits(), strip=0, capture=None, progress=None, packe
             zip_inventory(path, collector, info)
             kind = "zip"
         elif lower.endswith(TAR_SUFFIXES):
-            tar_inventory(path, collector)
+            tar_inventory(path, collector, info)
             kind = "tar"
         else:
             raise PackError("unsupported archive extension")

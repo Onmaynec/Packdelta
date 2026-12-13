@@ -1,4 +1,6 @@
 import contextlib
+import gzip
+import os
 import io
 import json
 import stat
@@ -8,6 +10,7 @@ import unittest
 import warnings
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 from packdelta.cli import main
 from packdelta.compare import compare
@@ -187,6 +190,46 @@ class ArtifactTests(unittest.TestCase):
         path.write_bytes(path.read_bytes().replace(b"original content", b"tampered content"))
         with self.assertRaises(PackError):
             scan(path)
+
+    def test_zip_directory_with_payload_rejected(self):
+        path = self.zip("directory-data.zip", [("folder/", b"unexpected"), ("folder/a", b"x")])
+        code, out, err = self.invoke("inspect", path, "--format", "json")
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("invalid directory metadata", err)
+        good = self.zip("empty-directory.zip", [("folder/", b""), ("folder/a", b"x")])
+        self.assertEqual(scan(good).bytes, 1)
+
+    def test_tar_truncated_compression_trailer(self):
+        # The TAR end marker occurs well before the compressed stream ends.
+        # A large padding region forces the reader to reach EOF explicitly.
+        raw = self.tar("raw.tar", [("a", b"x")], "w").read_bytes() + b"\0" * (128 * 1024)
+        compressed = gzip.compress(raw)
+        valid = self.root / "valid.tgz"
+        valid.write_bytes(compressed)
+        self.assertEqual(scan(valid).bytes, 1)
+        for suffix in (compressed[:-4], compressed[:-8] + bytes([compressed[-8] ^ 1]) + compressed[-7:]):
+            with self.subTest(length=len(suffix)):
+                bad = self.root / "broken.tgz"
+                bad.write_bytes(suffix)
+                code, out, err = self.invoke("inspect", bad, "--format", "json")
+                self.assertEqual(code, 2, err)
+                self.assertEqual(out, "")
+
+    def test_tar_archive_replacement_during_open(self):
+        path = self.tar("old.tar", [("a", b"x")], "w")
+        replacement = self.tar("replacement.tar", [("b", b"longer")], "w")
+        real_open = os.open
+        def replaced(name, flags, *args, **kwargs):
+            if Path(name) == path:
+                os.replace(replacement, path)
+            return real_open(name, flags, *args, **kwargs)
+        # Ensure the replacement differs even on filesystems with coarse timestamps.
+        with replacement.open("ab") as stream:
+            stream.write(b"\0" * 512)
+        with patch("packdelta.inventory.os.open", side_effect=replaced):
+            with self.assertRaisesRegex(PackError, "archive changed during open"):
+                scan(path)
 
     def test_sensitive_paths(self):
         artifact = scan(self.zip("app.zip", [(".env", b"x"), ("folder/.ENV.PROD", b"x"),
