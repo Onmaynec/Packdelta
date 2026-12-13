@@ -13,7 +13,7 @@ class Limits:
     archive_bytes: int = 2 * 1024**3
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Entry:
     path: str
     size: int
@@ -46,7 +46,7 @@ class Inventory:
         }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Change:
     path: str
     status: str
@@ -69,7 +69,7 @@ class Change:
         }
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, slots=True)
 class Finding:
     rule: str
     path: str | None

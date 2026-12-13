@@ -79,6 +79,13 @@ def check_package():
         assert name not in sums
         sums[name] = digest
     assert sums == {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (app, wheel)}
+    manifest = dist / "release-manifest.json"
+    expected_names = {app.name, wheel.name, "SHA256SUMS.txt"}
+    manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert {entry["path"] for entry in manifest_data["files"]} == expected_names
+    manifest_report = json.loads(run(sys.executable, app, "verify-manifest", dist,
+                                     manifest, *sorted(expected_names), "--format", "json"))
+    assert manifest_report["passed"]
     with tempfile.TemporaryDirectory() as tmp:
         temp = Path(tmp)
         env = temp / "venv"
@@ -98,6 +105,14 @@ def check_package():
         invalid_manifest = temp / "invalid-manifest.json"
         changed["file_count"] += 1
         invalid_manifest.write_text(json.dumps(changed), encoding="utf-8")
+        sample = temp / "sample"
+        sample.mkdir()
+        (sample / "README.md").write_bytes(b"Packdelta\n")
+        (sample / "LICENSE").write_bytes(b"MIT\n")
+        bad_zip = temp / "directory-data.zip"
+        with ZipFile(bad_zip, "w") as archive:
+            archive.writestr("folder/", b"hidden data")
+        results = []
         for command in (module, zipapp):
             assert run(*command, "--version", cwd=temp) == f"packdelta {__version__}"
             policy = ROOT / "tests/fixtures/policy-v0.2.1.json"
@@ -121,6 +136,14 @@ def check_package():
                                      expected=1, cwd=temp))
             assert compact["counts"] == changed_diff["counts"] and "entries" not in compact
             assert json.loads(run(*command, "verify-wheel", wheel, "--format", "json", cwd=temp))["passed"]
+            inventory = json.loads(run(*command, "inspect", sample, "--format", "json", cwd=temp))
+            checked = json.loads(run(*command, "check", sample, "--format", "json", cwd=temp))
+            assert checked["passed"]
+            assert inventory["schema_version"] == 1
+            assert inventory["artifact"]["file_count"] == 2
+            assert run(*command, "inspect", bad_zip, "--format", "json", expected=2, cwd=temp) == ""
+            results.append((inventory, checked))
+        assert results[0] == results[1], "wheel and zipapp reports differ"
     print(f"Пакеты {__version__}, опубликованные примеры {released}: OK")
 
 

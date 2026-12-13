@@ -1,4 +1,6 @@
 import contextlib
+import gzip
+import os
 import io
 import json
 import stat
@@ -8,10 +10,11 @@ import unittest
 import warnings
 import zipfile
 from pathlib import Path
+from unittest.mock import patch
 
 from packdelta.cli import main
 from packdelta.compare import compare
-from packdelta.inventory import scan
+from packdelta.inventory import Collector, scan
 from packdelta.model import Limits, PackError
 from packdelta.paths import matches
 from packdelta.policy import Policy, check
@@ -147,6 +150,46 @@ class ArtifactTests(unittest.TestCase):
         with self.assertRaises(PackError):
             scan(directory)
 
+    def test_directory_replacement_during_walk(self):
+        root = self.directory("input-race", [("nested/original", b"old")])
+        replacement = self.directory("replacement-dir", [("other", b"new")])
+        displaced = self.root / "displaced"
+        original_member = Collector.member
+
+        def swap(collector, raw, directory, *args, **kwargs):
+            result = original_member(collector, raw, directory, *args, **kwargs)
+            if raw == "nested" and directory:
+                (root / "nested").rename(displaced)
+                replacement.rename(root / "nested")
+            return result
+
+        with patch.object(Collector, "member", swap):
+            with self.assertRaisesRegex(PackError, "directory changed"):
+                scan(root)
+
+    def test_directory_symlink_swap_during_walk(self):
+        from packdelta.inventory import DIR_FD_SCAN
+        if not DIR_FD_SCAN:
+            self.skipTest("descriptor-relative traversal unavailable")
+        root = self.directory("input-link-race", [("nested/original", b"old")])
+        outside = self.directory("outside", [("unrelated", b"outside")])
+        displaced = self.root / "displaced-link"
+        original_member = Collector.member
+        seen = []
+
+        def swap(collector, raw, directory, *args, **kwargs):
+            seen.append(raw)
+            result = original_member(collector, raw, directory, *args, **kwargs)
+            if raw == "nested" and directory:
+                (root / "nested").rename(displaced)
+                (root / "nested").symlink_to(outside, target_is_directory=True)
+            return result
+
+        with patch.object(Collector, "member", swap):
+            with self.assertRaises(PackError):
+                scan(root)
+        self.assertEqual(seen, ["nested"])
+
     def test_limits(self):
         path = self.zip("a.zip", [("a", b"123"), ("b", b"456")])
         for limits in (Limits(entries=1), Limits(file_bytes=2), Limits(total_bytes=5), Limits(archive_bytes=1)):
@@ -187,6 +230,46 @@ class ArtifactTests(unittest.TestCase):
         path.write_bytes(path.read_bytes().replace(b"original content", b"tampered content"))
         with self.assertRaises(PackError):
             scan(path)
+
+    def test_zip_directory_with_payload_rejected(self):
+        path = self.zip("directory-data.zip", [("folder/", b"unexpected"), ("folder/a", b"x")])
+        code, out, err = self.invoke("inspect", path, "--format", "json")
+        self.assertEqual(code, 2)
+        self.assertEqual(out, "")
+        self.assertIn("invalid directory metadata", err)
+        good = self.zip("empty-directory.zip", [("folder/", b""), ("folder/a", b"x")])
+        self.assertEqual(scan(good).bytes, 1)
+
+    def test_tar_truncated_compression_trailer(self):
+        # The TAR end marker occurs well before the compressed stream ends.
+        # A large padding region forces the reader to reach EOF explicitly.
+        raw = self.tar("raw.tar", [("a", b"x")], "w").read_bytes() + b"\0" * (128 * 1024)
+        compressed = gzip.compress(raw)
+        valid = self.root / "valid.tgz"
+        valid.write_bytes(compressed)
+        self.assertEqual(scan(valid).bytes, 1)
+        for suffix in (compressed[:-4], compressed[:-8] + bytes([compressed[-8] ^ 1]) + compressed[-7:]):
+            with self.subTest(length=len(suffix)):
+                bad = self.root / "broken.tgz"
+                bad.write_bytes(suffix)
+                code, out, err = self.invoke("inspect", bad, "--format", "json")
+                self.assertEqual(code, 2, err)
+                self.assertEqual(out, "")
+
+    def test_tar_archive_replacement_during_open(self):
+        path = self.tar("old.tar", [("a", b"x")], "w")
+        replacement = self.tar("replacement.tar", [("b", b"longer")], "w")
+        real_open = os.open
+        def replaced(name, flags, *args, **kwargs):
+            if Path(name) == path:
+                os.replace(replacement, path)
+            return real_open(name, flags, *args, **kwargs)
+        # Ensure the replacement differs even on filesystems with coarse timestamps.
+        with replacement.open("ab") as stream:
+            stream.write(b"\0" * 512)
+        with patch("packdelta.inventory.os.open", side_effect=replaced):
+            with self.assertRaisesRegex(PackError, "archive changed during open"):
+                scan(path)
 
     def test_sensitive_paths(self):
         artifact = scan(self.zip("app.zip", [(".env", b"x"), ("folder/.ENV.PROD", b"x"),
@@ -251,6 +334,28 @@ class ArtifactTests(unittest.TestCase):
         code, _, error = self.invoke("inspect", self.root / "missing.zip")
         self.assertEqual(code, 2)
         self.assertIn("packdelta:", error)
+
+    def test_streamed_json_matches_existing_render(self):
+        from packdelta.render import render, write_report
+
+        class Output:
+            def __init__(self):
+                self.chunks = []
+
+            def write(self, text):
+                self.chunks.append(text)
+
+        data = {"entries": [{"path": f"файл/{i}", "sha256": "a" * 64}
+                            for i in range(5000)]}
+        out = Output()
+        write_report(data, "json", 1, out)
+        self.assertEqual("".join(out.chunks), render(data, "json", 1) + "\n")
+        self.assertGreater(len(out.chunks), 2)
+        self.assertLess(max(map(len, out.chunks)), 70000)
+        archive = self.zip("stream.zip", [("a", b"x")])
+        code, stdout, stderr = self.invoke("inspect", archive, "--format", "json")
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(stdout, render(json.loads(stdout), "json", 50) + "\n")
 
     def test_cli_html_escaped(self):
         path = self.zip("a.zip", [("<img src=x onerror=alert(1)>", b"data")])
