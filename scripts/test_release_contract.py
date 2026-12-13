@@ -79,6 +79,13 @@ def check_package():
         assert name not in sums
         sums[name] = digest
     assert sums == {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (app, wheel)}
+    manifest = dist / "release-manifest.json"
+    expected_names = {app.name, wheel.name, "SHA256SUMS.txt"}
+    manifest_data = json.loads(manifest.read_text(encoding="utf-8"))
+    assert {entry["path"] for entry in manifest_data["files"]} == expected_names
+    manifest_report = json.loads(run(sys.executable, app, "verify-manifest", dist,
+                                     manifest, *sorted(expected_names), "--format", "json"))
+    assert manifest_report["passed"]
     with tempfile.TemporaryDirectory() as tmp:
         temp = Path(tmp)
         env = temp / "venv"

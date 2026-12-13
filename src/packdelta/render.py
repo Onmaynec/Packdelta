@@ -387,3 +387,23 @@ def render(data, output_format, limit):
     if output_format == "html":
         return html_report(data, limit)
     return text_report(data, limit)
+
+
+def write_report(data, output_format, limit, stream):
+    """Write JSON in bounded batches, preserving the existing serialization."""
+    if output_format != "json":
+        stream.write(render(data, output_format, limit))
+    else:
+        encoder = json.JSONEncoder(indent=2, ensure_ascii=True)
+        parts = []
+        length = 0
+        for part in encoder.iterencode(data):
+            parts.append(part)
+            length += len(part)
+            if length >= 65536:
+                stream.write("".join(parts))
+                parts.clear()
+                length = 0
+        if parts:
+            stream.write("".join(parts))
+    stream.write("\n")

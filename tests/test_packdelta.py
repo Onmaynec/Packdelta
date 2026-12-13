@@ -335,6 +335,28 @@ class ArtifactTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("packdelta:", error)
 
+    def test_streamed_json_matches_existing_render(self):
+        from packdelta.render import render, write_report
+
+        class Output:
+            def __init__(self):
+                self.chunks = []
+
+            def write(self, text):
+                self.chunks.append(text)
+
+        data = {"entries": [{"path": f"файл/{i}", "sha256": "a" * 64}
+                            for i in range(5000)]}
+        out = Output()
+        write_report(data, "json", 1, out)
+        self.assertEqual("".join(out.chunks), render(data, "json", 1) + "\n")
+        self.assertGreater(len(out.chunks), 2)
+        self.assertLess(max(map(len, out.chunks)), 70000)
+        archive = self.zip("stream.zip", [("a", b"x")])
+        code, stdout, stderr = self.invoke("inspect", archive, "--format", "json")
+        self.assertEqual(code, 0, stderr)
+        self.assertEqual(stdout, render(json.loads(stdout), "json", 50) + "\n")
+
     def test_cli_html_escaped(self):
         path = self.zip("a.zip", [("<img src=x onerror=alert(1)>", b"data")])
         code, output, _ = self.invoke("inspect", path, "--format", "html")
