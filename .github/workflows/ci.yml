@@ -51,3 +51,4 @@ jobs:
       - run: python -m pip install "setuptools>=77" wheel
       - run: python scripts/build_release.py
       - run: python scripts/test_release_contract.py
+      - run: python scripts/test_upgrade.py --previous v0.8.0

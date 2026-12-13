@@ -104,12 +104,52 @@ def same_file(before, after):
     return True
 
 
-def directory_inventory(root, collector):
-    def walk(current, prefix=""):
-        with os.scandir(current) as items:
+# Use descriptor-relative traversal where the OS exposes all required operations.
+DIR_FD_SCAN = (
+    hasattr(os, "O_NOFOLLOW") and hasattr(os, "O_DIRECTORY")
+    and os.open in os.supports_dir_fd and os.stat in os.supports_dir_fd
+    and os.scandir in os.supports_fd and os.stat in os.supports_follow_symlinks
+)
+
+
+def real_directory(info):
+    return stat.S_ISDIR(info.st_mode) and not (
+        getattr(info, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
+    )
+
+
+def same_directory(before, after):
+    if not real_directory(before) or not real_directory(after):
+        return False
+    if os.name != "nt" or (before.st_ino and after.st_ino and before.st_dev and after.st_dev):
+        return os.path.samestat(before, after)
+    # Some Windows filesystems cannot supply a meaningful file ID.
+    return before.st_ctime_ns == after.st_ctime_ns
+
+
+def directory_inventory(root, collector, root_info):
+    file_flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
+    file_flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+
+    def walk(current, before, prefix="", fd=None):
+        def current_info():
+            return os.fstat(fd) if fd is not None else os.lstat(current)
+
+        def child_info(name):
+            if fd is not None:
+                return os.stat(name, dir_fd=fd, follow_symlinks=False)
+            return os.lstat(current / name)
+
+        def unchanged():
+            if not same_directory(before, current_info()):
+                raise PackError(f"directory changed during scan: {prefix or '.'!r}")
+
+        unchanged()
+        with os.scandir(fd if fd is not None else current) as items:
             for item in items:
+                unchanged()
                 path = f"{prefix}{item.name}"
-                info = os.lstat(item.path)
+                info = child_info(item.name)
                 if stat.S_ISLNK(info.st_mode) or (
                     getattr(info, "st_file_attributes", 0)
                     & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0)
@@ -117,22 +157,41 @@ def directory_inventory(root, collector):
                     raise PackError(f"links are unsupported: {path!r}")
                 if stat.S_ISDIR(info.st_mode):
                     collector.member(path, True)
-                    walk(item.path, path + "/")
+                    if fd is not None:
+                        child = os.open(item.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+                        try:
+                            walk(None, info, path + "/", child)
+                        finally:
+                            os.close(child)
+                    else:
+                        walk(current / item.name, info, path + "/")
+                    if not same_directory(info, child_info(item.name)):
+                        raise PackError(f"directory changed during scan: {path!r}")
                 elif stat.S_ISREG(info.st_mode):
-                    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0)
-                    flags |= getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-                    with os.fdopen(os.open(item.path, flags), "rb") as stream:
+                    opened = (os.open(item.name, file_flags, dir_fd=fd) if fd is not None
+                              else os.open(current / item.name, file_flags))
+                    with os.fdopen(opened, "rb") as stream:
                         actual = os.fstat(stream.fileno())
                         if not same_file(info, actual):
                             raise PackError(f"file changed during scan: {path!r}")
                         executable = bool(info.st_mode & 0o111) if os.name != "nt" else None
                         collector.member(path, False, info.st_size, stream, executable)
-                        if not same_file(actual, os.fstat(stream.fileno())) or not same_file(info, os.lstat(item.path)):
+                        if not same_file(actual, os.fstat(stream.fileno())) or not same_file(info, child_info(item.name)):
                             raise PackError(f"file changed during scan: {path!r}")
                 else:
                     raise PackError(f"unsupported file type: {path!r}")
+        unchanged()
 
-    walk(root)
+    if DIR_FD_SCAN:
+        fd = os.open(root, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            walk(None, root_info, fd=fd)
+        finally:
+            os.close(fd)
+    else:
+        walk(root, root_info)
+    if not same_directory(root_info, root.lstat()):
+        raise PackError("root directory changed during scan")
 
 
 def zip_inventory(path, collector, info):
@@ -284,7 +343,7 @@ def scan(source, *, limits=Limits(), strip=0, capture=None, progress=None, packe
         if (packed is not None or zip_metadata is not None) and (not stat.S_ISREG(info.st_mode) or not path.name.lower().endswith(ZIP_SUFFIXES)):
             raise PackError("ZIP metadata and compression checks require a ZIP archive")
         if stat.S_ISDIR(info.st_mode):
-            directory_inventory(path, collector)
+            directory_inventory(path, collector, info)
             return collector.inventory(path.resolve().name or ".", "directory")
         if not stat.S_ISREG(info.st_mode):
             raise PackError("input must be a directory or regular archive file")
