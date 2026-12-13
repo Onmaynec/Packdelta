@@ -2,7 +2,7 @@
 
 Все команды с `--format json` возвращают один JSON-объект в stdout при завершении с кодом 0 или 1. Ошибки ввода, превышения лимитов сканирования и прерывания не обязаны возвращать JSON; диагностика идёт в stderr. Не пытайтесь сначала разбирать stdout, не проверив код завершения.
 
-Схема: [report-v1.schema.json](../schemas/report-v1.schema.json), JSON Schema Draft 2020-12. Она описывает структуру результатов текущей ветки разработки (включая команды версии 0.8.0), в том числе необязательные поля и варианты отчётов. Схема самодостаточна: все ссылки локальные, сеть для проверки не нужна.
+Схема: [report-v1.schema.json](../schemas/report-v1.schema.json), JSON Schema Draft 2020-12. Она описывает структуру результатов версии 0.9.0, в том числе необязательные поля и варианты отчётов. Схема самодостаточна: все ссылки локальные, сеть для проверки не нужна.
 
 ## Команды и примеры
 
@@ -15,14 +15,14 @@
 | `metadata-diff` | [npm](../schemas/examples/metadata-diff-npm.json), [wheel](../schemas/examples/metadata-diff-wheel.json) |
 | `verify-wheel` | [Успех](../schemas/examples/verify-wheel.json), [несоответствие RECORD](../schemas/examples/verify-wheel-fail.json) |
 | `duplicates` | [Полный](../schemas/examples/duplicates.json), [с фильтром](../schemas/examples/duplicates-filtered.json) |
-| `validate-policy` (ветка разработки) | [Требования политики](../schemas/examples/validate-policy.json) |
+| `validate-policy` | [Требования политики](../schemas/examples/validate-policy.json) |
 | `validate-inventory` | [Успех](../schemas/examples/validate-inventory.json) |
 | `compression` | [Полный](../schemas/examples/compression.json), [краткий с фильтром](../schemas/examples/compression-summary.json) |
 | `diff --zip-metadata` | [Подробный](../schemas/examples/diff-zip-metadata.json), [группы и сжатие](../schemas/examples/diff-zip-metadata-groups.json), [краткий](../schemas/examples/diff-zip-metadata-summary.json) |
 | `check` с бюджетами ZIP | [Нарушения](../schemas/examples/check-compressed-fail.json) |
 | `diff --compressed` | [Подробный](../schemas/examples/diff-compressed.json), [группы](../schemas/examples/diff-compressed-groups.json), [краткий](../schemas/examples/diff-compressed-summary.json) |
 | `manifest` | [Манифест](../schemas/examples/manifest.json) |
-| `manifest-diff` (ветка разработки) | [Полный](../schemas/examples/manifest-diff.json), [краткий](../schemas/examples/manifest-diff-summary.json) |
+| `manifest-diff` | [Полный](../schemas/examples/manifest-diff.json), [краткий](../schemas/examples/manifest-diff-summary.json) |
 | `verify-manifest` | [Успех](../schemas/examples/verify-manifest.json), [нарушения](../schemas/examples/verify-manifest-fail.json) |
 
 Примеры получены запуском CLI на небольших воспроизводимых тестовых архивах. Набор тестов пересоздаёт эти архивы и сравнивает фактические результаты с примерами, а также проверяет их настоящим валидатором JSON Schema.

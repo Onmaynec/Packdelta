@@ -45,7 +45,7 @@ def run_check(env, fetch=download):
     artifact = env.get("PACKDELTA_ARTIFACT", "")
     if not artifact:
         raise ValueError("не указан путь к сборке")
-    version = env.get("PACKDELTA_VERSION", "v0.8.0")
+    version = env.get("PACKDELTA_VERSION", "v0.9.0")
     inventory = env.get("PACKDELTA_INVENTORY_OUTPUT", "")
     report_output = env.get("PACKDELTA_REPORT_OUTPUT", "")
     annotations = env.get("PACKDELTA_ANNOTATIONS", "false").lower()

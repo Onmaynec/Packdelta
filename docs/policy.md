@@ -35,7 +35,7 @@
 
 ## Проверка конфигурации до сканирования
 
-В ветке разработки 0.9:
+С версии 0.9.0:
 
 ```sh
 packdelta validate-policy examples/compressed-policy.json --format json

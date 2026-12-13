@@ -22,18 +22,18 @@ Packdelta проверяет готовую сборку, которую пол�
 
 ## Установка
 
-Последний опубликованный выпуск — 0.8.0. В `main` готовится 0.9.0 (`0.9.0.dev0`); новые команды `manifest-diff` и `validate-policy` доступны при установке исходников. [Контракт CLI и обновление](docs/cli-contract.md).
+Версия 0.9.0 добавляет команды `manifest-diff` и `validate-policy`. Готовые пакеты доступны после публикации соответствующего тега в разделе релизов. [Контракт CLI и обновление](docs/cli-contract.md).
 
-Скачайте переносимый файл `packdelta-0.8.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
+Скачайте переносимый файл `packdelta-0.9.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
 
 ```sh
-python packdelta-0.8.0.pyz --help
+python packdelta-0.9.0.pyz --help
 ```
 
 Можно также установить готовый wheel-пакет:
 
 ```sh
-python -m pip install packdelta-0.8.0-py3-none-any.whl
+python -m pip install packdelta-0.9.0-py3-none-any.whl
 packdelta --version
 ```
 
@@ -163,7 +163,6 @@ packdelta duplicates inventory.json --include "assets/**" --fail-on-duplicates
 ```sh
 packdelta manifest dist app.zip app.whl --output release.json --format json
 packdelta verify-manifest dist release.json app.zip app.whl
-# В текущей ветке разработки:
 packdelta manifest-diff old-release.json release.json --summary-only
 ```
 
@@ -183,8 +182,11 @@ packdelta manifest-diff old-release.json release.json --summary-only
 ```
 
 ```sh
+packdelta validate-policy release-policy.json --format json
 packdelta check dist/app.zip --policy release-policy.json
 ```
+
+`validate-policy` проверяет конфигурацию и сообщает требования к базовой сборке и формату без сканирования артефакта.
 
 При нарушении политики команда завершается с кодом 1. Укажите `--baseline old.zip` и параметр `max_growth_bytes` в политике, чтобы ограничить рост размера относительно предыдущей сборки.
 
@@ -249,7 +251,7 @@ packdelta validate-inventory current.json
 Добавьте шаг после сборки артефакта:
 
 ```yaml
-- uses: Onmaynec/packdelta@v0.8.0
+- uses: Onmaynec/packdelta@v0.9.0
   with:
     artifact: dist/app.zip
     policy: release-policy.json
@@ -289,7 +291,7 @@ packdelta inspect dist/app.zip --format json > inventory.json
 | Код | Значение |
 | --- | --- |
 | 0 | Сканирование завершено, проверка пройдена |
-| 1 | Нарушение политики или наличие различий при `diff --fail-on-change` или `metadata-diff --fail-on-change`, дубликаты при `duplicates --fail-on-duplicates`, несоответствия RECORD или манифеста; изменения упаковки при `diff --compressed --fail-on-change` |
+| 1 | Нарушение политики или наличие различий при `diff --fail-on-change` или `metadata-diff --fail-on-change` или `manifest-diff --fail-on-change`, дубликаты при `duplicates --fail-on-duplicates`, несоответствия RECORD или манифеста; изменения упаковки при `diff --compressed --fail-on-change` |
 | 2 | Ошибка использования, недоступный источник, некорректный архив или превышение лимита сканирования |
 | 130 | Выполнение прервано |
 
