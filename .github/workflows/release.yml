@@ -43,11 +43,12 @@ jobs:
               output.write(f"tag={tag}\n")
           PY
           git merge-base --is-ancestor HEAD origin/main
+          test "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag
       - run: python -m pip install "setuptools>=77" wheel
       - run: python -m pip install --no-build-isolation .
       - run: python -m pip install -r requirements-test.txt
       - run: python -m unittest discover -s tests -v
-      - run: python scripts/build_release.py
+      - run: python scripts/build_release.py --verify-reproducible
       - run: python scripts/test_release_contract.py
       - name: Проверка релизных файлов
         run: |
@@ -62,7 +63,6 @@ jobs:
           python *.pyz compression *.whl --summary-only --format json
           python *.pyz diff *.whl *.whl --compressed --zip-metadata --fail-on-change --summary-only
           python *.pyz check *.whl --save-report "$RUNNER_TEMP/packdelta-check.json"
-          python *.pyz manifest . *.pyz *.whl SHA256SUMS.txt --output release-manifest.json --format json
           python *.pyz verify-manifest . release-manifest.json *.pyz *.whl SHA256SUMS.txt --format json
       - uses: actions/upload-artifact@v4
         with:

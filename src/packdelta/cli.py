@@ -10,7 +10,7 @@ from .inventory import scan
 from .model import Limits, PackError
 from .policy import Policy, check
 from .progress import Progress
-from .render import render
+from .render import write_report
 from .selection import Selection, summary
 from .snapshot import load_inventory, output_path, read_input, save_inventory, save_json
 
@@ -308,8 +308,7 @@ def main(argv=None):
             pass
     try:
         result, code = execute(args)
-        output = render(result, args.format, args.limit)
-        print(output)
+        write_report(result, args.format, args.limit, sys.stdout)
         return code
     except PackError as exc:
         print(f"packdelta: {str(exc)!r}", file=sys.stderr)

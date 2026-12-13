@@ -141,9 +141,11 @@ class Release07Tests(unittest.TestCase):
         central = raw.index(b"PK\x01\x02")
         struct.pack_into("<I", raw, central + 20, 5)
         archive.write_bytes(raw)
-        code, _, err = invoke("compression", archive)
-        self.assertEqual(code, 2)
-        self.assertIn("inconsistent stored member size", err)
+        for command in ("compression", "inspect", "check"):
+            with self.subTest(command=command):
+                code, _, err = invoke(command, archive)
+                self.assertEqual(code, 2)
+                self.assertIn("inconsistent stored member size", err)
 
     def manifest(self):
         (self.files / "a.txt").write_bytes(b"hello")
