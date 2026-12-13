@@ -5,7 +5,7 @@
 ```yaml
 - name: Проверить релиз
   id: packdelta
-  uses: Onmaynec/packdelta@v0.8.0
+  uses: Onmaynec/packdelta@v0.9.0
   with:
     artifact: dist/app.zip
     policy: release-policy.json
@@ -25,7 +25,7 @@
 | `inventory-output` | пусто | Новый полный список JSON после успешной проверки (Packdelta 0.5 или новее) |
 | `report-output` | пусто | Новый полный JSON-отчёт при кодах 0 и 1 (Packdelta 0.8 или новее) |
 | `annotations` | false | До 10 отдельных аннотаций нарушений и предупреждение о сокращении |
-| `version` | `v0.8.0` | Версия zipapp из публичных релизов |
+| `version` | `v0.9.0` | Версия zipapp из публичных релизов |
 | `strip-components` | `0` | Удалить начальные компоненты пути новой сборки |
 | `strip-baseline` | `0` | Удалить компоненты пути базовой сборки; для JSON не применяется |
 
@@ -42,7 +42,7 @@ Markdown-отчёт добавляется в сводку задания GitHub
 ```yaml
 - name: Проверить сборку
   id: check
-  uses: Onmaynec/packdelta@v0.8.0
+  uses: Onmaynec/packdelta@v0.9.0
   with:
     artifact: dist/app.zip
     policy: release-policy.json
