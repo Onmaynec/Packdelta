@@ -87,6 +87,17 @@ def check_package():
         run(python, "-m", "pip", "install", "--no-index", "--no-deps", wheel, cwd=temp)
         module = (python, "-m", "packdelta")
         zipapp = (sys.executable, app)
+        invalid_policy = temp / "invalid-policy.json"
+        invalid_policy.write_text('{"max_file_bytes":true}', encoding="utf-8")
+        original_manifest = ROOT / "tests/fixtures/manifest-v0.7.0.json"
+        changed = json.loads(original_manifest.read_text(encoding="utf-8"))
+        entry = changed["files"][0]
+        entry["sha256"] = hashlib.sha256(b"changed content").hexdigest()
+        changed_manifest = temp / "changed-manifest.json"
+        changed_manifest.write_text(json.dumps(changed), encoding="utf-8")
+        invalid_manifest = temp / "invalid-manifest.json"
+        changed["file_count"] += 1
+        invalid_manifest.write_text(json.dumps(changed), encoding="utf-8")
         for command in (module, zipapp):
             assert run(*command, "--version", cwd=temp) == f"packdelta {__version__}"
             policy = ROOT / "tests/fixtures/policy-v0.2.1.json"
@@ -96,6 +107,19 @@ def check_package():
             diff = json.loads(run(*command, "manifest-diff", manifest, manifest, "--fail-on-change",
                                   "--format", "json", cwd=temp))
             assert diff["counts"]["unchanged"] == 2
+            assert run(*command, "validate-policy", invalid_policy, "--format", "json",
+                       expected=2, cwd=temp) == ""
+            assert run(*command, "manifest-diff", manifest, invalid_manifest, "--format", "json",
+                       expected=2, cwd=temp) == ""
+            changed_diff = json.loads(run(*command, "manifest-diff", manifest, changed_manifest,
+                                          "--fail-on-change", "--format", "json", expected=1, cwd=temp))
+            assert changed_diff["counts"]["modified"] == 1
+            assert changed_diff["counts"]["unchanged"] == 1
+            assert changed_diff["delta_bytes"] == 0
+            compact = json.loads(run(*command, "manifest-diff", manifest, changed_manifest,
+                                     "--summary-only", "--fail-on-change", "--format", "json",
+                                     expected=1, cwd=temp))
+            assert compact["counts"] == changed_diff["counts"] and "entries" not in compact
             assert json.loads(run(*command, "verify-wheel", wheel, "--format", "json", cwd=temp))["passed"]
     print(f"Пакеты {__version__}, опубликованные примеры {released}: OK")
 

@@ -170,7 +170,7 @@ packdelta manifest-diff old-release.json release.json --summary-only
 
 ## Проверки в CI
 
-По умолчанию команда `check` обнаруживает ряд подозрительных имён файлов, в том числе `.env`, `.npmrc`, имена закрытых ключей и содержимое `.git`. Перед проверкой сборки можно выполнить `packdelta validate-policy release-policy.json --format json`: команда проверяет конфигурацию и сообщает требования к базовой сборке и формату. Для дополнительных требований добавьте в репозиторий файл политики:
+По умолчанию команда `check` обнаруживает ряд подозрительных имён файлов, в том числе `.env`, `.npmrc`, имена закрытых ключей и содержимое `.git`. Для дополнительных требований добавьте в репозиторий файл политики:
 
 ```json
 {
@@ -182,8 +182,11 @@ packdelta manifest-diff old-release.json release.json --summary-only
 ```
 
 ```sh
+packdelta validate-policy release-policy.json --format json
 packdelta check dist/app.zip --policy release-policy.json
 ```
+
+`validate-policy` проверяет конфигурацию и сообщает требования к базовой сборке и формату без сканирования артефакта.
 
 При нарушении политики команда завершается с кодом 1. Укажите `--baseline old.zip` и параметр `max_growth_bytes` в политике, чтобы ограничить рост размера относительно предыдущей сборки.
 

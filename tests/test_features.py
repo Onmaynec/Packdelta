@@ -160,7 +160,7 @@ class ActionTests(unittest.TestCase):
             data = app.read_bytes()
             digest = hashlib.sha256(data).hexdigest()
             def fetch(url, maximum):
-                return f"{digest}  packdelta-0.8.0.pyz\n".encode() if url.endswith(".txt") else data
+                return f"{digest}  packdelta-0.9.0.pyz\n".encode() if url.endswith(".txt") else data
             artifact = root / "artifact.zip"
             with ZipFile(artifact, "w") as archive:
                 archive.writestr("README.md", "hello")
