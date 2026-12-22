@@ -1,18 +1,18 @@
-# Проверка RECORD в Python wheel
+# Verify RECORD in Python wheels
 
 ```sh
 packdelta verify-wheel package-1.0.0-py3-none-any.whl
 packdelta verify-wheel package-1.0.0-py3-none-any.whl --format json
 ```
 
-Команда принимает файл `.whl`, ищет единственный корневой каталог `*.dist-info` и проверяет записи RECORD по реальному содержимому ZIP. Используется [спецификация wheel](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) и формат CSV из [спецификации сохранённых метаданных Python](https://packaging.python.org/en/latest/specifications/recording-installed-packages/).
+The command accepts a `.whl` file, finds the single root `*.dist-info` directory, and verifies RECORD entries against actual ZIP contents. It uses the [wheel specification](https://packaging.python.org/en/latest/specifications/binary-distribution-format/) and the CSV format from the [Python installed metadata specification](https://packaging.python.org/en/latest/specifications/recording-installed-packages/).
 
-Для обычных файлов требуется корректный хеш в URL-safe Base64 без дополнения и десятичный размер. Поддерживаются SHA-256, SHA-384, SHA-512, SHA3-256/384/512, BLAKE2b и BLAKE2s с их стандартными длинами вывода. MD5, SHA-1, отсутствующие хеши и прочие неподдерживаемые алгоритмы не принимаются. Дополнительный хеш рассчитывается только для тех файлов, где указан соответствующий алгоритм.
+Regular files require a valid URL-safe Base64 hash without padding and a decimal size. SHA-256, SHA-384, SHA-512, SHA3-256/384/512, BLAKE2b, and BLAKE2s with their standard output lengths are supported. MD5, SHA-1, missing hashes, and other unsupported algorithms are not accepted. An additional hash is calculated only for files that specify that algorithm.
 
-Сам RECORD должен быть перечислен с пустым хешем; размер может быть пустым, а если указан, проверяется. Устаревшие RECORD.jws и RECORD.p7s могут присутствовать, но не должны быть в списке. Их подписи не проверяются. Проверяются также наличие METADATA и WHEEL, отсутствующие и лишние записи. Несогласованные данные дают код 1; невозможность чтения, неоднозначная структура, небезопасные пути, повторяющиеся записи, неподдерживаемый формат CSV или превышение ограничений дают код 2.
+RECORD itself must be listed with an empty hash; size may be empty and is verified if supplied. Legacy RECORD.jws and RECORD.p7s may be present but must not be listed. Their signatures are not checked. METADATA and WHEEL presence, missing entries, and unexpected entries are also checked. Inconsistent data returns code 1; unreadable input, ambiguous structure, unsafe paths, duplicate entries, unsupported CSV format, or exceeded limits return code 2.
 
-Размер RECORD ограничен 32 МиБ и общими лимитами сканирования. Число строк ограничено `--max-entries`. Не требуется извлечение, установка или запуск файлов.
+RECORD size is limited to 32 MiB and general scan limits. Row count is limited by `--max-entries`. No extraction, installation, or execution is required.
 
-JSON содержит `passed`, `record_rows`, `verified_files` (файлы с успешно проверенным хешем и размером, кроме RECORD и подписей), `findings` и `finding_counts`.
+JSON contains `passed`, `record_rows`, `verified_files` (files with successfully verified hash and size, excluding RECORD and signatures), `findings`, and `finding_counts`.
 
-Проверка не заменяет проверку происхождения пакета, цифровой подписи, соответствия имени wheel и требований к совместимости. Злоумышленник может изменить содержимое и сгенерировать новый RECORD. Проверяйте пакеты из доверенного источника.
+Verification does not replace verifying package provenance, digital signatures, wheel filename consistency, and compatibility requirements. An attacker could modify contents and generate a new RECORD. Verify packages from a trusted source.

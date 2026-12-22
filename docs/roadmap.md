@@ -1,65 +1,65 @@
-# Дорожная карта
+# Roadmap
 
-Приоритеты разработки без привязки к гарантированным датам выпуска.
+Development priorities without guaranteed release dates.
 
-## 0.2 — выпущено
+## 0.2 — released
 
-- Фильтрация путей, сравнение с сохранёнными списками и GitHub Action.
+- Path filtering, comparison against saved inventories, and GitHub Action.
 
-## 0.3 — выпущено
+## 0.3 — released
 
-- Анализ метаданных npm и wheel, группировка изменений, прогресс сканирования и измерения производительности.
+- npm and wheel metadata inspection, change grouping, scan progress, and performance measurements.
 
-## 0.4 — выпущено
+## 0.4 — released
 
-- Сравнение метаданных пакетов, бюджеты путей, запрет новых расширений и структурированная диагностика CI.
+- Package metadata comparison, path budgets, new extension rejection, and structured CI diagnostics.
 
-## 0.5 — выпущено
+## 0.5 — released
 
-- Проверка RECORD в wheel.
-- Поиск точных дубликатов.
-- Проверка и атомарное сохранение списков, интеграция с GitHub Action.
+- RECORD verification for wheels.
+- Exact duplicate detection.
+- Inventory validation and atomic saving, GitHub Action integration.
 
-## 0.6 — выпущено
+## 0.6 — released
 
-- Обнаружение однозначных переименований и перемещений при сравнении сборок.
-- Политики ограничения объёма дублирующихся файлов и числа лишних копий.
-- Машиночитаемая документация JSON-отчётов и проверка обратной совместимости.
+- Detect unambiguous renames and moves when comparing builds.
+- Policies limiting duplicate file size and redundant copy counts.
+- Machine-readable JSON report documentation and backward compatibility checks.
 
-## 0.7 — выпущено
+## 0.7 — released
 
-- Отчёт о сжатии ZIP: размеры отдельных записей и крупнейшие источники упакованного объёма.
-- Сравнение сжатых размеров двух ZIP-сборок и диагностика изменения упаковки без изменения содержимого.
-- Проверяемый список контрольных сумм нескольких готовых артефактов для релиза.
+- ZIP compression report: individual entry sizes and largest contributors to packed size.
+- Compare compressed sizes of two ZIP builds and diagnose changes to packaging without content changes.
+- Verifiable checksum manifest for multiple completed release artifacts.
 
-## 0.8 — выпущено
+## 0.8 — released
 
-- Сравнение ZIP-метаданных без изменения содержимого: временные метки, методы, атрибуты и порядок записей для анализа воспроизводимости сборок.
-- Политики бюджета упакованного объёма отдельных путей и контроля служебных данных ZIP.
-- Удобные краткие аннотации GitHub Actions с диагностикой превышенных лимитов и сохранением полного JSON-отчёта.
+- Compare ZIP metadata without content changes: timestamps, methods, attributes, and entry order for build reproducibility analysis.
+- Budget policies for packed size of individual paths and ZIP overhead control.
+- Concise GitHub Actions annotations with limit violation diagnostics and full JSON report saving.
 
-## 0.9 — релизный кандидат
+## 0.9 — release candidate
 
-- [x] Машиночитаемая схема политик и отдельная команда проверки конфигурации до сканирования.
-- [x] Сравнение манифестов двух релизов: добавленные, удалённые и изменённые артефакты.
-- [x] Подготовка стабилизации CLI и форматов JSON перед 1.0: расширенные проверки совместимости и документация обновления.
+- [x] Machine-readable policy schema and separate pre-scan configuration validation command.
+- [x] Compare two release manifests: added, removed, and modified artifacts.
+- [x] Prepare CLI and JSON format stabilization ahead of 1.0: expanded compatibility checks and upgrade documentation.
 
-- [ ] Публикация проверенного тега v0.9.0 и успешная проверка опубликованного Action.
+- [ ] Publish verified v0.9.0 tag and successfully verify the published Action.
 
-## 1.0 — стабилизация
+## 1.0 — stabilization
 
-- [x] Автоматизированный сценарий миграции и отката на опубликованном zipapp и собранных пакетах.
-- [ ] Подтверждение миграции после публикации 0.9.0 и на пользовательских сборках.
-- [x] Дополнительные регрессии для повреждённых ZIP/TAR и подмены архива при открытии.
-- [x] Матрица проверки wheel и zipapp на Linux, Windows и macOS.
-- [x] Потоковый JSON и сценарий измерения Python-аллокаций.
-- [x] Повторная независимая сборка и сравнение SHA-256; комплекты кандидата в CI.
-- [ ] Подтверждение результатов CI и проверки на реальных сборках.
-- [ ] Финальная проверка CLI, JSON, wheel, zipapp и GitHub Action на поддерживаемых платформах.
+- [x] Automated migration and rollback scenario using the published zipapp and built packages.
+- [ ] Confirm migration after 0.9.0 publication and on user builds.
+- [x] Additional regressions for corrupt ZIP/TAR files and archive substitution at open time.
+- [x] Wheel and zipapp verification matrix on Linux, Windows, and macOS.
+- [x] Streaming JSON and Python allocation measurement script.
+- [x] Independent repeat build and SHA-256 comparison; candidate bundles in CI.
+- [ ] Confirm CI results and checks on real builds.
+- [ ] Final CLI, JSON, wheel, zipapp, and GitHub Action verification on supported platforms.
 
-## Дальнейшее развитие
+## Future development
 
-- Сравнение с версиями из реестров пакетов при явном разрешении сетевого доступа.
-- Дополнительные форматы архивов по мере появления спроса.
+- Compare with package registry versions when network access is explicitly authorized.
+- Additional archive formats as demand emerges.
 
-К версии 1.0 планируется стабилизировать CLI и версионируемую схему JSON, расширить набор тестовых архивов и воспроизводимые проверки релизов. Точный объём работ определяется обратной связью по реальным сценариям использования.
+For version 1.0, plans are to stabilize the CLI and versioned JSON schema, expand the collection of test archives, and add reproducible release checks. The exact scope depends on feedback from real use cases.

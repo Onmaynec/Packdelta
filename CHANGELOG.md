@@ -1,95 +1,97 @@
-# История изменений
+# Changelog
 
-## 1.0.0 — в разработке
+## 1.0.0 — in development
 
-- dev2: потоковая запись JSON порциями без дополнительной полной строки отчёта, компактные модели записей, изменений и нарушений.
-- dev2: изолированная сборка wheel/zipapp, фиксированное время упаковки, автоматический манифест и сравнение SHA-256 двух независимых сборок.
-- dev2: измерение пиковых Python-аллокаций, сохранение результатов benchmark и комплектов кандидата в CI.
+- Documentation and repository-maintained messages now use English; refreshed the README banner and reproducible terminal demo.
 
-- dev1: обход каталогов через дескрипторы на поддерживаемых POSIX-системах, проверка идентичности каталогов при рекурсии и регрессии подмены.
-- dev1: автоматическая проверка обновления и отката относительно опубликованного zipapp с проверкой SHA-256, включая совместимость сохранённых данных.
+- dev2: Stream JSON in chunks without an additional full report string; compact entry, change, and violation models.
+- dev2: Isolated wheel/zipapp builds, fixed packaging time, automatic manifest, and SHA-256 comparison of two independent builds.
+- dev2: Measure peak Python allocations; save benchmark results and candidate bundles in CI.
 
-- TAR открывается через проверенный дескриптор; состояние архива сверяется до и после чтения. Декодированный поток дочитывается до EOF с прежним лимитом.
-- ZIP: противоречивые размеры STORED, зашифрованные записи и каталоги с данными отклоняются при обычном сканировании.
-- Расширены регрессии повреждённых архивов и проверки релизных пакетов на трёх ОС.
-- Подготовлен контракт стабильной версии и инструкция приёмки.
+- dev1: Descriptor-based directory traversal on supported POSIX systems, directory identity checks during recursion, and substitution regression tests.
+- dev1: Automated upgrade and rollback checks against the published zipapp with SHA-256 verification, including saved-data compatibility.
+
+- TAR opens through a verified descriptor; archive state is checked before and after reading. The decoded stream is read through EOF using the existing limit.
+- ZIP: contradictory STORED sizes, encrypted entries, and directories containing data are rejected during ordinary scanning.
+- Expanded corrupt archive regressions and release package checks on three operating systems.
+- Prepared the stable release contract and acceptance guide.
 
 ## 0.9.0
 
-- Расширена проверка wheel и zipapp: ошибки конфигурации и изменения манифеста с неизменным размером проверяются в установленных релизных пакетах.
-- `manifest-diff` — сравнение двух строго проверенных манифестов по путям, размерам и SHA-256, краткий режим, все форматы отчёта и `--fail-on-change`.
+- Expanded wheel and zipapp checks: configuration errors and same-size manifest changes are tested in installed release packages.
+- `manifest-diff` — compare two strictly validated manifests by path, size, and SHA-256, with summary mode, all report formats, and `--fail-on-change`.
 
-- `validate-policy` — проверка конфигурации до чтения артефакта, JSON Schema и требования к формату и базовой сборке.
-- Контракт CLI, тесты совместимости с выпусками 0.2.1, 0.6.0 и 0.7.0, проверка wheel и zipapp в CI.
+- `validate-policy` — validate configuration before reading an artifact, with JSON Schema and format/baseline requirements.
+- CLI contract, compatibility tests for releases 0.2.1, 0.6.0, and 0.7.0, and wheel and zipapp checks in CI.
 
 ## 0.8.0
 
-- `diff --zip-metadata` — сравнение свойств и порядка ZIP-записей, диагностика комментариев и дополнительных полей без раскрытия их содержимого.
-- Политики ZIP: `max_compressed_bytes`, `max_non_file_bytes`, `max_compressed_growth_bytes` и бюджеты сжатого объёма и прироста по шаблонам.
-- `check --save-report` — атомарное сохранение полного JSON при кодах 0 и 1, независимо от формата stdout.
-- GitHub Action: `report-output`, выход `report` и опциональные аннотации нарушений с ограничением количества.
-- Расширен контракт JSON без смены версии схемы, добавлены проверки совместимости и релизных сценариев.
+- `diff --zip-metadata` — compare ZIP entry properties and order; diagnose comments and extra fields without exposing their contents.
+- ZIP policies: `max_compressed_bytes`, `max_non_file_bytes`, `max_compressed_growth_bytes`, and per-pattern compressed size and growth budgets.
+- `check --save-report` — atomically save complete JSON on exit codes 0 and 1 regardless of stdout format.
+- GitHub Action: `report-output`, `report` output, and optional bounded violation annotations.
+- Extended the JSON contract without changing the schema version; added compatibility and release scenario checks.
 
 ## 0.7.0
 
-- Команда `compression` — объём сжатых файлов ZIP, коэффициент сжатия, отдельный учёт служебных данных, фильтры и краткий режим.
-- `diff --compressed` — изменения упакованного объёма и методов сжатия, включая неизменённое содержимое, группировку и краткий отчёт.
-- Команды `manifest` и `verify-manifest` — атомарное создание и проверка списка размеров и SHA-256 явно указанных файлов.
-- ZIP сканируется через проверенный файловый дескриптор, сверяется состояние архива до и после чтения.
-- Расширены контракт JSON, тесты форматов и релизная проверка; сохранена схема 1 и совместимость обычного сравнения.
+- `compression` command — compressed ZIP file size, compression ratio, separate overhead accounting, filters, and summary mode.
+- `diff --compressed` — changes in packed size and compression methods, including unchanged content, grouping, and summary reports.
+- `manifest` and `verify-manifest` — atomically create and verify a list of sizes and SHA-256 hashes for explicitly specified files.
+- ZIP is scanned through a verified file descriptor, with archive state checked before and after reading.
+- Extended the JSON contract, format tests, and release checks; retained schema 1 and ordinary diff compatibility.
 
 ## 0.6.0
 
-- `diff --detect-renames` — однозначные переименования и перемещения по размеру и SHA-256, включая фильтры, сохранённые списки и компактные режимы.
-- `check` — лимиты `max_redundant_bytes` и `max_duplicate_files` с числовой диагностикой.
-- Опубликована JSON Schema для всех команд и вариантов отчётов, добавлены проверяемые примеры и тест совместимости списка из версии 0.2.1.
-- Без новых параметров CLI и существующие поля JSON не изменились; сторонних зависимостей для запуска по-прежнему нет.
+- `diff --detect-renames` — unambiguous renames and moves by size and SHA-256, including filters, saved inventories, and compact modes.
+- `check` — `max_redundant_bytes` and `max_duplicate_files` limits with numeric diagnostics.
+- Published JSON Schema for all commands and report variants, validated examples, and a compatibility test for a version 0.2.1 inventory.
+- Without new flags, the CLI and existing JSON fields remain unchanged; runtime still has no third-party dependencies.
 
 ## 0.5.0
 
-- Команда `verify-wheel` проверяет соответствие RECORD файлам архива, размеры и защищённые хеши.
-- Команда `duplicates` обнаруживает точные совпадения размера и SHA-256 в архивах, каталогах и сохранённых списках.
-- Команда `validate-inventory` проверяет структуру и ограничения полного списка файлов.
-- Параметр `check --save-inventory` сохраняет список после успешной проверки без замены существующего файла.
-- GitHub Action поддерживает вход `inventory-output` и выход `inventory`; добавлен пример передачи списка между выпусками.
-- Релиз проверяется по RECORD до публикации, а опубликованный Action проверяет создание списка при успехе и его отсутствие при отказе.
+- `verify-wheel` checks RECORD against archive files, sizes, and secure hashes.
+- `duplicates` detects exact size and SHA-256 matches in archives, directories, and saved inventories.
+- `validate-inventory` validates the structure and limits of a full inventory.
+- `check --save-inventory` saves an inventory after a successful check without replacing an existing file.
+- The GitHub Action supports the `inventory-output` input and `inventory` output; added an example of passing an inventory between releases.
+- Releases are verified against RECORD before publication; the published Action verifies inventory creation on success and absence on failure.
 
 ## 0.4.0
 
-- Команда `metadata-diff` сравнивает объявленные версии, зависимости, требования к среде и теги npm и wheel.
-- Новые правила политики `path_budgets` и `deny_new_extensions` контролируют рост выбранных путей и новые расширения относительно базовой сборки.
-- В JSON-нарушениях числовых правил присутствуют фактическое значение, лимит, превышение и единица измерения.
-- Отчёты CI показывают итог по каждому правилу, в том числе при ограничении числа строк.
-- Добавлены тесты отклонённой политикой сборки при проверке опубликованного Action.
+- `metadata-diff` compares declared versions, dependencies, environment requirements, and tags for npm and wheels.
+- New policy rules `path_budgets` and `deny_new_extensions` control selected path growth and new extensions relative to a baseline.
+- JSON violations for numeric rules include the actual value, limit, excess, and unit.
+- CI reports show the result for each rule, including when row counts are capped.
+- Added tests for policy-rejected builds when verifying the published Action.
 
 ## 0.3.0
 
-- Добавлена команда `metadata` для npm-пакетов и Python wheel: зависимости, версия, лицензия и требования к среде.
-- Сравнение с группировкой по каталогам через `--group-by` (глубина от 1 до 5).
-- Режим `--summary-only` позволяет не формировать подробный список изменений.
-- Параметр `--progress` показывает ход чтения больших сборок в stderr.
-- Убрано дублирование индекса путей при сканировании без удаления компонентов; сравнение использует последовательное слияние отсортированных списков.
-- Уменьшены затраты на формирование JSON и ограниченных текстовых отчётов.
-- Добавлены воспроизводимый сценарий измерения производительности и тесты новых режимов.
+- Added `metadata` for npm packages and Python wheels: dependencies, version, license, and environment requirements.
+- Directory grouping for comparisons via `--group-by` (depth 1 to 5).
+- `--summary-only` avoids building a detailed change list.
+- `--progress` reports reading progress for large builds to stderr.
+- Removed duplicate path indexing during scans without path stripping; comparisons use a sequential merge of sorted lists.
+- Reduced the cost of producing JSON and bounded text reports.
+- Added a reproducible performance benchmark and tests for new modes.
 
 ## 0.2.1
 
-- Исправлен вывод сообщений GitHub Action в Windows при кодировке консоли, отличной от UTF-8.
-- Добавлена регрессионная проверка вывода в консоль с кодировкой CP1252.
+- Fixed GitHub Action messages on Windows with non-UTF-8 console encoding.
+- Added a regression check for CP1252 console output.
 
 ## 0.2.0
 
-- Команда `diff` принимает сохранённые JSON-списки файлов в качестве обоих источников; `check --baseline` также принимает такой список.
-- Добавлены повторяемые параметры `--include` и `--exclude` для просмотра и сравнения.
-- В отфильтрованном JSON-отчёте отдельно указываются показатели полных сборок.
-- Проверяются схема, хеши, размеры, пути и ограничения при загрузке сохранённого списка.
-- Добавлен переиспользуемый GitHub Action с проверкой SHA-256 и Markdown-отчётом в сводке задания.
-- Расширены тесты и примеры использования.
+- `diff` accepts saved JSON inventories for both sources; `check --baseline` also accepts an inventory.
+- Added repeatable `--include` and `--exclude` options for inspection and comparison.
+- Filtered JSON reports separately include full-build metrics.
+- Validate schema, hashes, sizes, paths, and limits when loading a saved inventory.
+- Added reusable GitHub Action with SHA-256 verification and Markdown report in the job summary.
+- Expanded tests and usage examples.
 
 ## 0.1.0
 
-- Анализ архивов и каталогов с вычислением SHA-256 для каждого файла.
-- Сравнение состава сборок и изменение суммарного размера файлов.
-- Проверка политики в JSON и обнаружение подозрительных имён файлов.
-- Текстовые, JSON-, Markdown- и автономные HTML-отчёты.
-- Переносимый zipapp, wheel-пакет и контрольные суммы релиза.
+- Inspect archives and directories, computing SHA-256 for each file.
+- Compare build contents and total file size changes.
+- Validate JSON policy and detect suspicious filenames.
+- Text, JSON, Markdown, and standalone HTML reports.
+- Portable zipapp, wheel package, and release checksums.

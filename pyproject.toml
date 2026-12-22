@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "packdelta"
 version = "1.0.0.dev2"
-description = "Анализ, сравнение и проверка релизных архивов перед публикацией."
+description = "Inspect, compare, and validate release archives before publication."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

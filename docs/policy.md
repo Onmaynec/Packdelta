@@ -1,51 +1,51 @@
-# Справочник политик
+# Policy reference
 
-Передайте JSON-файл команде `packdelta check artifact --policy policy.json`. Для пропущенных полей используются значения по умолчанию. Неизвестные ключи и неверные типы приводят к ошибке. Числовые ограничения задаются неотрицательными целыми числами в байтах, кроме `max_duplicate_files` (число файлов). Нарушение фиксируется только при строгом превышении лимита.
+Pass a JSON file to `packdelta check artifact --policy policy.json`. Omitted fields use defaults. Unknown keys and invalid types produce errors. Numeric constraints are nonnegative integer byte counts, except `max_duplicate_files` (file count). A violation is recorded only when the limit is strictly exceeded.
 
-| Поле | По умолчанию | Назначение |
+| Field | Default | Purpose |
 | --- | --- | --- |
-| `max_expanded_bytes` | нет | Суммарный логический размер файлов |
-| `max_archive_bytes` | нет | Размер самого архива; неприменимо к каталогам |
-| `max_file_bytes` | нет | Максимальный логический размер отдельного файла |
-| `max_growth_bytes` | нет | Максимальный прирост суммарного размера относительно `--baseline` |
-| `max_compressed_bytes` | нет | Суммарный сжатый объём файлов ZIP |
-| `max_non_file_bytes` | нет | Остаток размера ZIP после вычитания сжатого объёма файлов |
-| `max_compressed_growth_bytes` | нет | Допустимый прирост сжатого объёма относительно ZIP-базы |
-| `max_redundant_bytes` | нет | Логический объём лишних копий содержимого |
-| `max_duplicate_files` | нет | Число лишних копий содержимого |
-| `path_budgets` | [] | Независимые ограничения размера и прироста для шаблонов путей |
-| `deny_new_extensions` | false | Запрет появления расширений, отсутствующих в базовой сборке |
-| `require` | [] | Каждый шаблон должен соответствовать хотя бы одному файлу |
-| `forbid` | [] | Ни один файл не должен соответствовать указанным шаблонам |
-| `deny_sensitive_paths` | true | Проверка распространённых имён приватных конфигураций и ключей |
-| `allow_sensitive` | [] | Исключения только для встроенной проверки имён файлов |
+| `max_expanded_bytes` | None | Total logical file size |
+| `max_archive_bytes` | None | Archive size itself; not applicable to directories |
+| `max_file_bytes` | None | Maximum logical size of an individual file |
+| `max_growth_bytes` | None | Maximum total size growth relative to `--baseline` |
+| `max_compressed_bytes` | None | Total compressed ZIP file data size |
+| `max_non_file_bytes` | None | Remaining ZIP size after subtracting compressed file data |
+| `max_compressed_growth_bytes` | None | Permitted compressed size growth relative to a ZIP baseline |
+| `max_redundant_bytes` | None | Logical size of redundant content copies |
+| `max_duplicate_files` | None | Number of redundant content copies |
+| `path_budgets` | [] | Independent size and growth limits for path patterns |
+| `deny_new_extensions` | false | Prohibit extensions absent from the baseline |
+| `require` | [] | Each pattern must match at least one file |
+| `forbid` | [] | No file may match the specified patterns |
+| `deny_sensitive_paths` | true | Check common private configuration and key filenames |
+| `allow_sensitive` | [] | Exceptions for the built-in filename check only |
 
-Шаблоны используют прямые слеши и отсчитываются от нормализованного корня сборки (после удаления компонентов пути, если оно задано). Символы `*` и `?` работают в пределах одного компонента пути. Отдельный компонент `**` соответствует нулю или нескольким компонентам. Поддерживаются выражения в квадратных скобках. Пользовательские шаблоны учитывают регистр, встроенная проверка подозрительных имён — нет.
+Patterns use forward slashes and are relative to the normalized build root (after path component stripping, if specified). The `*` and `?` characters match within one path component. A standalone `**` component matches zero or more components. Bracket expressions are supported. User-supplied patterns are case-sensitive; the built-in suspicious filename check is not.
 
-Примеры:
+Examples:
 
-- `README*` — файлы README в корне.
-- `**/README*` — файлы README на любой глубине.
-- `dist/*.js` — JavaScript-файлы непосредственно в каталоге dist.
-- `**/*.map` — карты исходного кода на любой глубине.
-- `test/**` — содержимое каталога test в корне.
+- `README*` — root-level README files.
+- `**/README*` — README files at any depth.
+- `dist/*.js` — JavaScript files directly in the dist directory.
+- `**/*.map` — source maps at any depth.
+- `test/**` — contents of the root test directory.
 
-Встроенные правила охватывают `.env` и `.env.*` (кроме `.env.example`, `.env.sample` и `.env.template`), `.npmrc`, `.pypirc`, `.git`, `.ssh`, `id_rsa`, `id_ed25519`, `.key`, `.p12`, `.pfx` и `credentials.json`. Это проверка по именам файлов, а не доказательство наличия секретов. При необходимости добавляйте заведомо безопасные имена в `allow_sensitive`.
+Built-in rules cover `.env` and `.env.*` (except `.env.example`, `.env.sample`, and `.env.template`), `.npmrc`, `.pypirc`, `.git`, `.ssh`, `id_rsa`, `id_ed25519`, `.key`, `.p12`, `.pfx`, and `credentials.json`. These are filename checks, not proof that secrets are present. Add known safe names to `allow_sensitive` when necessary.
 
 
-## Проверка конфигурации до сканирования
+## Validate configuration before scanning
 
-С версии 0.9.0:
+Since version 0.9.0:
 
 ```sh
 packdelta validate-policy examples/compressed-policy.json --format json
 ```
 
-Команда использует тот же строгий загрузчик, что и `check`, не открывает сборку и не обращается к сети. В JSON-отчёте `baseline_required` сообщает, нужен ли `--baseline`; `artifact_format` — `any` (каталог или поддерживаемый архив), `archive` или `zip`; `baseline_format` — `any` (каталог, архив или полный сохранённый список) либо `zip`. Код 0 означает корректную политику, код 2 — ошибку ввода. Проверка требований не подтверждает, что конкретная сборка проходит политику.
+The command uses the same strict loader as `check`, does not open the build, and does not access the network. In the JSON report, `baseline_required` indicates whether `--baseline` is needed; `artifact_format` is `any` (directory or supported archive), `archive`, or `zip`; `baseline_format` is `any` (directory, archive, or full saved inventory) or `zip`. Code 0 means a valid policy; code 2 means an input error. Validating requirements does not establish whether a particular build passes the policy.
 
-[JSON Schema политик](../schemas/policy-v1.schema.json) не требует сети и описывает все поля. Загрузчик дополнительно контролирует повторяющиеся JSON-ключи, одинаковые шаблоны с разными бюджетами, точный целочисленный тип лимитов и нормализацию путей. Повторения в одном списке шаблонов теперь отклоняются; удалите дубликаты перед обновлением (это не меняет смысл проверки). Несовпадающие списки и glob-синтаксис fnmatch, включая буквальные квадратные скобки, сохранены.
+The [policy JSON Schema](../schemas/policy-v1.schema.json) requires no network and describes all fields. The loader additionally checks duplicate JSON keys, identical patterns with different budgets, exact integer limit types, and path normalization. Repetitions within one pattern list are now rejected; remove duplicates before upgrading (this does not change check semantics). Distinct lists and fnmatch glob syntax, including literal brackets, are preserved.
 
-## Базовая сборка для сравнения
+## Baseline build for comparison
 
 ```json
 {
@@ -58,18 +58,18 @@ packdelta validate-policy examples/compressed-policy.json --format json
 packdelta check dist/app-v2.zip --baseline releases/app-v1.zip --policy policy.json
 ```
 
-Если старый архив больше не хранится, используйте его полный список файлов:
+If the old archive is no longer available, use its full inventory:
 
 ```sh
 packdelta inspect releases/app-v1.zip --format json > baseline.json
 packdelta check dist/app-v2.zip --baseline baseline.json --policy policy.json
 ```
 
-Список должен быть в UTF-8, с расширением `.json`, получен без фильтрации и сохранён из доверенной сборки. Пути уже нормализованы, поэтому `--strip-baseline` для него не применяется. Контрольные суммы в списке не являются цифровой подписью.
+The inventory must be UTF-8 with a `.json` extension, generated without filtering and saved from a trusted build. Paths are already normalized, so `--strip-baseline` does not apply. Inventory checksums are not digital signatures.
 
-Первый лимит измеряет прирост логического объёма файлов в байтах, а не сжатый размер или процент роста. Если задан лимит прироста, отсутствие базовой сборки считается ошибкой.
+The first limit measures growth in logical file size in bytes, not compressed size or percentage growth. When a growth limit is set, a missing baseline is an error.
 
-## Бюджеты по шаблонам
+## Pattern budgets
 
 ```json
 {
@@ -81,13 +81,13 @@ packdelta check dist/app-v2.zip --baseline baseline.json --policy policy.json
 }
 ```
 
-Каждая запись содержит уникальный `pattern` и хотя бы одно из ограничений: `max_expanded_bytes`, `max_growth_bytes`, `max_compressed_bytes`, `max_compressed_growth_bytes`. Допускается до 100 записей. Правила применяются независимо, поэтому один файл может участвовать в нескольких бюджетах. Размер считается по всем совпавшим файлам, включая неизменённые. Если совпадений нет, размер равен нулю; уменьшение размера не нарушает лимит прироста.
+Each entry contains a unique `pattern` and at least one limit: `max_expanded_bytes`, `max_growth_bytes`, `max_compressed_bytes`, `max_compressed_growth_bytes`. Up to 100 entries are allowed. Rules are applied independently, so a file may participate in multiple budgets. Size is calculated for all matching files, including unchanged ones. If nothing matches, size is zero; a size reduction does not violate a growth limit.
 
-`max_growth_bytes` в любом бюджете и `deny_new_extensions: true` требуют `--baseline`. Сравнивать можно с архивом, каталогом или полным сохранённым списком. Шаблоны применяются к путям после удаления компонентов, заданного для соответствующей сборки.
+`max_growth_bytes` in any budget and `deny_new_extensions: true` require `--baseline`. Comparisons may use an archive, directory, or full saved inventory. Patterns apply to paths after the specified component stripping for each build.
 
-Правило новых расширений сравнивает набор последних суффиксов имён файлов по всей сборке без учёта регистра. Например, `file.TXT` и `file.txt` имеют одно расширение, `file.tar.gz` — расширение `.gz`, файлы наподобие `README`, `.env` и `file.` считаются файлами без расширения. Появление любого ранее отсутствовавшего расширения (включая отсутствие расширения) создаёт одно нарушение на тип, с первым путём и общим числом файлов этого типа. Правило не анализирует MIME-тип или содержимое файла.
+The new-extension rule compares the set of final filename suffixes across the entire build, case-insensitively. For example, `file.TXT` and `file.txt` have the same extension, `file.tar.gz` has extension `.gz`, and files such as `README`, `.env`, and `file.` are considered extensionless. Any previously absent extension (including no extension) produces one violation per type, with the first path and total number of files of that type. The rule does not analyze MIME types or file contents.
 
-## Бюджеты сжатого объёма ZIP
+## ZIP compressed size budgets
 
 ```json
 {
@@ -104,13 +104,13 @@ packdelta check dist/app-v2.zip --baseline baseline.json --policy policy.json
 packdelta check new.zip --baseline old.zip --policy examples/compressed-policy.json
 ```
 
-Размеры определяются по центральному каталогу ZIP при обычном полном сканировании. `max_compressed_bytes` ограничивает сумму сжатых данных всех файлов, `max_non_file_bytes` — остаток размера контейнера (заголовки, каталог, комментарии и другие данные). Последний показатель не распределяется между путями. `max_compressed_growth_bytes` ограничивает разность сжатых размеров новой и прежней сборок. В `path_budgets` такие лимиты применяются к сумме совпадающих файлов; правила называются `path_max_compressed_bytes` и `path_max_compressed_growth_bytes`.
+Sizes come from the ZIP central directory during ordinary full scanning. `max_compressed_bytes` limits the sum of compressed data for all files, while `max_non_file_bytes` limits the remaining container size (headers, directory, comments, and other data). The latter is not apportioned to paths. `max_compressed_growth_bytes` limits the difference in compressed sizes between new and prior builds. In `path_budgets`, these limits apply to the sum of matching files; rules are named `path_max_compressed_bytes` and `path_max_compressed_growth_bytes`.
 
-Все новые правила требуют ZIP-контейнер (включая wheel и APK). При лимите прироста сжатых данных обязательно нужна ZIP-база. Каталоги, TAR и списки `inspect` для расчёта сжатого прироста не подходят. Для обычного логического прироста сохранённые списки остаются допустимыми даже в сочетании с абсолютным бюджетом сжатого объёма новой сборки. Лимиты задаются целыми неотрицательными числами; равенство проходит, уменьшение не нарушает лимит прироста.
+All new rules require a ZIP container (including wheel and APK). A compressed data growth limit requires a ZIP baseline. Directories, TAR, and `inspect` inventories cannot be used to calculate compressed growth. Saved inventories remain valid for ordinary logical growth, even with an absolute compressed size budget for the new build. Limits are nonnegative integers; equality passes and reductions do not violate growth limits.
 
-[Подробности о сжатом объёме](compression.md).
+[Compressed size details](compression.md).
 
-## Бюджет дублирования
+## Duplicate budget
 
 ```json
 {
@@ -119,25 +119,25 @@ packdelta check new.zip --baseline old.zip --policy examples/compressed-policy.j
 }
 ```
 
-Одинаковые по размеру и SHA-256 файлы образуют группу. В группе из N файлов размера S лишними считаются N−1 копий, а их логический объём равен S × (N−1). Итоги суммируются по всем группам. Например, три копии файла размером 1024 байта дают две лишние копии и 2048 избыточных байт. Две копии пустого файла дают одну лишнюю копию и ноль байт.
+Files with identical size and SHA-256 form a group. For a group of N files of size S, N−1 copies are redundant, with logical size S × (N−1). Totals are summed across all groups. For example, three copies of a 1024-byte file yield two redundant copies and 2048 redundant bytes. Two copies of an empty file yield one redundant copy and zero bytes.
 
-Лимиты независимы; равенство допустимо, превышение создаёт нарушение с `rule` равным имени поля, `actual`, `limit`, `excess` и `unit` (`bytes` или `files`). Хеши вычисляются при обычном сканировании, повторного чтения файлов не требуется. Базовая сборка не нужна. Это оценка логического объёма, а не гарантированная экономия после сжатия.
+Limits are independent; equality is allowed, and exceeding a limit creates a violation with `rule` equal to the field name, `actual`, `limit`, `excess`, and `unit` (`bytes` or `files`). Hashes are calculated during ordinary scanning; files do not need to be read again. No baseline is required. This estimates logical size, not guaranteed savings after compression.
 
-Чтобы увидеть пути лишних копий, используйте `packdelta duplicates artifact`. Политика не удаляет файлы и применяется ко всей сборке.
+To see redundant copy paths, use `packdelta duplicates artifact`. The policy does not delete files and applies to the entire build.
 
-## Вывод в JSON
+## JSON output
 
-Используйте `--format json` для автоматизации. Версия схемы 1 включает название команды и полный список файлов, результаты сравнения со статистикой и изменениями отдельных файлов либо результат проверки со списком нарушений. Значения размеров и хеши файлов одинаковы на разных платформах; доступность информации о праве на выполнение зависит от формата и платформы.
+Use `--format json` for automation. Schema version 1 includes the command name and full inventory, comparison results with statistics and individual file changes, or check results with a violation list. File sizes and hashes are identical across platforms; availability of executable permission information depends on format and platform.
 
-В отчёте `check` у нарушений сохраняются поля `rule`, `path` и `message`. В версии 0.4 добавлены:
+In a `check` report, violations retain `rule`, `path`, and `message`. Version 0.4 added:
 
-| Поле | Когда присутствует |
+| Field | When present |
 | --- | --- |
-| `actual`, `limit`, `excess`, `unit` | Числовые ограничения: фактическое значение, порог, разница и единица (`bytes` или `files`) |
-| `baseline` | Размер совпавших файлов в базовой сборке для ограничений прироста; `actual` тогда означает сам прирост |
-| `pattern` | Бюджеты по путям, обязательные и запрещённые шаблоны |
-| `extension` | Правило `new_extension`, пустая строка означает отсутствие расширения |
+| `actual`, `limit`, `excess`, `unit` | Numeric constraints: actual value, threshold, difference, and unit (`bytes` or `files`) |
+| `baseline` | Size of matching baseline files for growth constraints; `actual` then represents growth itself |
+| `pattern` | Path budgets, required and forbidden patterns |
+| `extension` | `new_extension` rule; an empty string means no extension |
 
-Для бюджетов по путям идентификаторы правил — `path_max_expanded_bytes`, `path_max_growth_bytes`, `path_max_compressed_bytes` и `path_max_compressed_growth_bytes`. Поле `finding_counts` содержит число нарушений каждого правила, даже если человекочитаемый отчёт ограничен параметром `--limit`. JSON не сокращается. С `--save-report report.json` полный результат сохраняется при коде 0 или 1 независимо от формата stdout. При ошибке сканирования (код 2) отчёта нет. Машиночитаемая схема и примеры описаны в [контракте JSON](json-contract.md). Существующие политики и коды завершения сохранены; потребителям JSON следует игнорировать незнакомые поля.
+For path budgets, rule identifiers are `path_max_expanded_bytes`, `path_max_growth_bytes`, `path_max_compressed_bytes`, and `path_max_compressed_growth_bytes`. The `finding_counts` field contains the number of violations per rule even if the human-readable report is limited by `--limit`. JSON is not truncated. With `--save-report report.json`, the full result is saved on code 0 or 1 regardless of stdout format. Scan errors (code 2) produce no report. The machine-readable schema and examples are described in the [JSON contract](json-contract.md). Existing policies and exit codes are retained; JSON consumers should ignore unfamiliar fields.
 
-У команд `inspect` и `diff` есть параметры `--include` и `--exclude`. При их использовании поле `selection` содержит шаблоны и показатели полных сборок, а основные показатели относятся только к выбранным файлам. Поле размера архива в выбранной области равно `null`. Команда `check` не принимает фильтры; политика применяется ко всей сборке.
+The `inspect` and `diff` commands have `--include` and `--exclude` options. When used, `selection` contains patterns and metrics for complete builds, while main metrics relate only to selected files. The archive size field for the selected scope is `null`. The `check` command does not accept filters; policy applies to the entire build.

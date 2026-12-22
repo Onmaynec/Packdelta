@@ -1,48 +1,48 @@
 name: Packdelta
-description: Проверка содержимого релизной сборки и ограничений размера.
+description: Inspect release build contents and enforce size limits.
 branding:
   icon: package
   color: gray-dark
 inputs:
   artifact:
-    description: Путь к архиву или каталогу
+    description: Path to an archive or directory
     required: true
   policy:
-    description: Путь к JSON-файлу политики
+    description: Path to a JSON policy file
     required: false
   baseline:
-    description: Предыдущий архив, каталог или сохранённый список файлов
+    description: Previous archive, directory, or saved inventory
     required: false
   inventory-output:
-    description: Путь нового JSON-списка после успешной проверки
+    description: Path to a new JSON inventory after a successful check
     required: false
   report-output:
-    description: Путь нового полного JSON-отчёта (в том числе при нарушении политики)
+    description: Path to a new complete JSON report (including policy failures)
     required: false
   annotations:
-    description: Выводить до десяти аннотаций нарушений (true или false)
+    description: Emit up to ten violation annotations (true or false)
     default: "false"
   version:
-    description: Версия Packdelta из раздела релизов
+    description: Packdelta version from GitHub Releases
     default: v0.9.0
   strip-components:
-    description: Число удаляемых начальных компонентов пути
+    description: Number of leading path components to strip
     default: "0"
   strip-baseline:
-    description: Число удаляемых компонентов пути базовой сборки
+    description: Number of leading baseline path components to strip
     default: "0"
 outputs:
   passed:
-    description: true, если проверка пройдена
+    description: true if the check passed
     value: ${{ steps.check.outputs.passed }}
   inventory:
-    description: Путь сохранённого списка при успешной проверке
+    description: Path to the saved inventory on success
     value: ${{ steps.check.outputs.inventory }}
   report:
-    description: Путь сохранённого JSON-отчёта при коде 0 или 1
+    description: Path to the saved JSON report on exit code 0 or 1
     value: ${{ steps.check.outputs.report }}
   exit-code:
-    description: Код завершения Packdelta
+    description: Packdelta exit code
     value: ${{ steps.check.outputs.exit-code }}
 runs:
   using: composite
@@ -50,7 +50,7 @@ runs:
     - uses: actions/setup-python@v5
       with:
         python-version: "3.12"
-    - name: Проверить сборку
+    - name: Check build
       id: check
       shell: python
       env:

@@ -18,13 +18,13 @@ def download(url, maximum):
     with urlopen(request, timeout=30) as response:
         data = response.read(maximum + 1)
     if len(data) > maximum:
-        raise ValueError("превышен допустимый размер файла релиза")
+        raise ValueError("release file exceeds the permitted size")
     return data
 
 
 def fetch_app(version, fetch=download):
     if len(version) > 64 or not re.fullmatch(r"v[0-9]+\.[0-9]+\.[0-9]+", version):
-        raise ValueError("ожидается версия вида v0.8.0")
+        raise ValueError("expected a version such as v0.8.0")
     base = f"{RELEASES}/{version}"
     name = f"packdelta-{version[1:]}.pyz"
     sums = fetch(f"{base}/SHA256SUMS.txt", 64 * 1024).decode("ascii")
@@ -34,25 +34,25 @@ def fetch_app(version, fetch=download):
         if len(parts) == 2 and parts[1] == name:
             digests.append(parts[0])
     if len(digests) != 1 or not re.fullmatch(r"[0-9a-f]{64}", digests[0]):
-        raise ValueError("отсутствует однозначная контрольная сумма zipapp")
+        raise ValueError("missing unambiguous zipapp checksum")
     data = fetch(f"{base}/{name}", 5 * 1024**2)
     if hashlib.sha256(data).hexdigest() != digests[0]:
-        raise ValueError("контрольная сумма zipapp не совпадает")
+        raise ValueError("zipapp checksum mismatch")
     return data
 
 
 def run_check(env, fetch=download):
     artifact = env.get("PACKDELTA_ARTIFACT", "")
     if not artifact:
-        raise ValueError("не указан путь к сборке")
+        raise ValueError("artifact path is required")
     version = env.get("PACKDELTA_VERSION", "v0.9.0")
     inventory = env.get("PACKDELTA_INVENTORY_OUTPUT", "")
     report_output = env.get("PACKDELTA_REPORT_OUTPUT", "")
     annotations = env.get("PACKDELTA_ANNOTATIONS", "false").lower()
     if annotations not in ("true", "false"):
-        raise ValueError("annotations принимает true или false")
+        raise ValueError("annotations accepts true or false")
     if any(unicodedata.category(c).startswith("C") for c in inventory + report_output):
-        raise ValueError("недопустимый путь выходного файла")
+        raise ValueError("invalid output file path")
     with TemporaryDirectory(prefix="packdelta-") as temp:
         app = Path(temp) / "packdelta.pyz"
         app.write_bytes(fetch_app(version, fetch))
@@ -78,7 +78,7 @@ def run_check(env, fetch=download):
                 report = json.load(stream)
             if (not isinstance(report, dict) or report.get("command") != "check" or report.get("schema_version") != 1 or
                     report.get("passed") is not (result.returncode == 0) or not isinstance(report.get("findings"), list)):
-                raise ValueError("некорректный JSON-отчёт проверки")
+                raise ValueError("invalid JSON check report")
         return result, report
 
 
@@ -103,14 +103,14 @@ def emit_annotations(report):
     findings = report["findings"]
     for finding in findings[:MAX_ANNOTATIONS]:
         rule = annotation_value(finding["rule"], 80)
-        location = annotation_value(finding.get("path") or finding.get("pattern") or "сборка")
+        location = annotation_value(finding.get("path") or finding.get("pattern") or "build")
         if all(key in finding for key in ("actual", "limit", "unit", "excess")):
-            detail = annotation_value(f"{finding['actual']} {finding['unit']}; лимит {finding['limit']}; превышение {finding['excess']}")
+            detail = annotation_value(f"{finding['actual']} {finding['unit']}; limit {finding['limit']}; excess {finding['excess']}")
         else:
             detail = annotation_value(finding["message"])
         print(f"::error title=Packdelta::{rule} | {location} | {detail}")
     if len(findings) > MAX_ANNOTATIONS:
-        print(f"::warning title=Packdelta::Ещё {len(findings) - MAX_ANNOTATIONS} нарушений; полный отчёт доступен через report-output.")
+        print(f"::warning title=Packdelta::{len(findings) - MAX_ANNOTATIONS} more violations; the full report is available through report-output.")
 
 
 def main(env=None, fetch=download):
@@ -142,7 +142,7 @@ def main(env=None, fetch=download):
     report_output = env.get("PACKDELTA_REPORT_OUTPUT", "")
     if code in (0, 1) and report_output:
         append(env.get("GITHUB_OUTPUT"), f"report={report_output}\n")
-    print("Проверка пройдена." if code == 0 else f"Проверка завершилась с кодом {code}.")
+    print("Check passed." if code == 0 else f"Check finished with exit code {code}.")
     return code
 
 

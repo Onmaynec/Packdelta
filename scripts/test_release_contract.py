@@ -144,7 +144,7 @@ def check_package():
             assert run(*command, "inspect", bad_zip, "--format", "json", expected=2, cwd=temp) == ""
             results.append((inventory, checked))
         assert results[0] == results[1], "wheel and zipapp reports differ"
-    print(f"Пакеты {__version__}, опубликованные примеры {released}: OK")
+    print(f"Packages {__version__}, published examples {released}: OK")
 
 
 if __name__ == "__main__":

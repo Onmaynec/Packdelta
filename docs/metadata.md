@@ -1,4 +1,4 @@
-# Метаданные пакетов
+# Package metadata
 
 ```sh
 packdelta metadata app-1.0.0.tgz
@@ -6,54 +6,54 @@ packdelta metadata app-1.0.0-py3-none-any.whl --format json
 packdelta metadata ./package --kind npm
 ```
 
-Команда полностью сканирует сборку с обычными ограничениями и одновременно читает выбранные манифесты. Ничего не извлекается на диск, не устанавливается и не запускается. Сетевых запросов нет. Контрольные суммы и метаданные читаются за один проход.
+The command fully scans a build with the usual limits while reading selected manifests. Nothing is extracted to disk, installed, or executed. No network requests are made. Checksums and metadata are read in one pass.
 
 ## npm
 
-Распознаётся `package/package.json` (типичная структура результата `npm pack`) или `package.json` в корне. Если присутствуют оба файла, команда откажется выбирать один из них.
+Recognizes `package/package.json` (typical `npm pack` output) or root-level `package.json`. If both exist, the command refuses to choose between them.
 
-| Поле JSON | Содержимое |
+| JSON field | Contents |
 | --- | --- |
-| `name`, `version`, `license`, `private` | Основные поля пакета |
-| `dependencies` | Зависимости приложения |
-| `devDependencies` | Зависимости разработки |
-| `peerDependencies` | Требования к окружению потребителя |
-| `optionalDependencies` | Необязательные зависимости |
-| `engines` | Требования к Node.js и другим инструментам |
+| `name`, `version`, `license`, `private` | Main package fields |
+| `dependencies` | Application dependencies |
+| `devDependencies` | Development dependencies |
+| `peerDependencies` | Requirements for consumer environment |
+| `optionalDependencies` | Optional dependencies |
+| `engines` | Requirements for Node.js and other tools |
 
-Неизвестные поля, в том числе скрипты, не выводятся. Обязательны строковые поля `name` и `version`; лицензия, если указана, должна быть строкой. Диапазоны версий выводятся без интерпретации.
+Unknown fields, including scripts, are not displayed. String fields `name` and `version` are required; license, if specified, must be a string. Version ranges are returned without interpretation.
 
 ## Python wheel
 
-В корне сборки должен быть один каталог `*.dist-info`, содержащий файлы `METADATA` и `WHEEL`.
+The build root must contain exactly one `*.dist-info` directory containing `METADATA` and `WHEEL`.
 
-| Поле JSON | Содержимое |
+| JSON field | Contents |
 | --- | --- |
-| `name`, `version` | Наименование и версия |
-| `metadata_version`, `wheel_version` | Версии форматов |
-| `requires_python` | Требование к версии Python |
-| `requires_dist` | Список строк Requires-Dist, включая маркеры окружения |
-| `provides_extra` | Доступные дополнительные группы зависимостей |
-| `license_expression`, `license` | Объявленные сведения о лицензии |
-| `tags`, `root_is_purelib` | Теги совместимости и тип установки |
+| `name`, `version` | Name and version |
+| `metadata_version`, `wheel_version` | Format versions |
+| `requires_python` | Python version requirement |
+| `requires_dist` | List of Requires-Dist lines, including environment markers |
+| `provides_extra` | Available optional dependency groups |
+| `license_expression`, `license` | Declared license information |
+| `tags`, `root_is_purelib` | Compatibility tags and installation type |
 
-Команда не вычисляет применимость маркеров к текущей системе и не проверяет подписи, содержимое RECORD (для этого есть [verify-wheel](wheel-record.md)), соответствие имени файла wheel метаданным или совместимость исполняемого кода. Она выделяет данные для просмотра, но не заменяет валидатор пакетов.
+The command does not evaluate markers against the current system or verify signatures, RECORD contents (use [verify-wheel](wheel-record.md) for that), wheel filename consistency with metadata, or executable code compatibility. It extracts information for inspection, but does not replace a package validator.
 
-## Формат и ограничения
+## Format and limits
 
-По умолчанию тип определяется автоматически; для `.whl` выбирается wheel, в других сборках ищется поддерживаемый манифест. Если обнаружены npm и wheel одновременно, укажите `--kind npm` или `--kind wheel`. Сохраняется только до 1 МиБ на документ и 4 МиБ всех выбранных документов; остальное содержимое обрабатывается обычным потоковым сканированием. Ошибка разбора или отсутствие манифеста дают код 2.
+The type is detected automatically by default; `.whl` selects wheel, while other builds are searched for a supported manifest. If both npm and wheel are detected, specify `--kind npm` or `--kind wheel`. Only up to 1 MiB per document and 4 MiB for all selected documents are retained; other contents are processed by ordinary streaming scanning. Parse errors or missing manifests return code 2.
 
-JSON содержит `schema_version: 1`, `command: "metadata"`, краткую сводку `artifact` и объект `package` с `kind` и `path`. Отчёт может содержать чувствительные сведения (например, URL частных реестров зависимостей), поэтому проверяйте его перед публикацией.
+JSON contains `schema_version: 1`, `command: "metadata"`, an `artifact` summary, and a `package` object with `kind` and `path`. The report may contain sensitive information (e.g. private dependency registry URLs), so review it before publishing.
 
-## Сравнение версий
+## Version comparison
 
 ```sh
 packdelta metadata-diff app-1.0.0.tgz app-1.1.0.tgz --format json
 packdelta metadata-diff old.whl new.whl --fail-on-change
 ```
 
-Оба источника должны принадлежать одному формату. Код 1 при `--fail-on-change` означает изменение выбранных метаданных, код 2 — ошибку чтения или неоднозначный формат. Без флага найденные различия не считаются ошибкой. Команда принимает те же реальные сборки, что и `metadata`; сохранённые списки файлов не содержат манифестов и здесь не подходят.
+Both sources must use the same format. Code 1 with `--fail-on-change` means selected metadata changed; code 2 means a read error or ambiguous format. Without the flag, differences are not an error. The command accepts the same actual builds as `metadata`; saved inventories do not contain manifests and cannot be used here.
 
-Сравниваются объявленные поля, а не результаты разрешения зависимостей. Для npm каждая группа зависимостей и `engines` сравниваются отдельно. Для wheel имя дистрибутива в `Requires-Dist` нормализуется (регистр, последовательности `-`, `_`, `.`), а все строки требований к этому имени сравниваются как отсортированные списки. Сохраняются маркеры, extras, ограничения версий и повторяющиеся строки. Перестановка требований, тегов или extras в манифесте сама по себе не считается изменением. Изменение написания строки может считаться изменением, даже если ограничения эквивалентны. Невозможно сделать вывод о совместимости или безопасности новой версии только по этому отчёту.
+Declared fields are compared, not dependency resolution results. For npm, each dependency group and `engines` are compared separately. For wheels, the distribution name in `Requires-Dist` is normalized (case and sequences of `-`, `_`, `.`), and all requirement lines for that name are compared as sorted lists. Markers, extras, version constraints, and duplicate lines are retained. Reordering requirements, tags, or extras in a manifest is not itself a change. A change in the spelling of a line may count as a change even if constraints are equivalent. Compatibility or security of a new version cannot be determined from this report alone.
 
-JSON содержит `before` и `after` (имя, версия, краткая сводка сборки), `kind`, общие `counts` и массив `changes`. Каждый элемент включает `section`, `name`, `status` (`added`, `removed`, `modified`), `before` и `after`. Для wheel значения зависимостей — списки строк. Отсутствующее значение представляется `null`. Предупреждение о чувствительных данных распространяется и на сравнение.
+JSON contains `before` and `after` (name, version, build summary), `kind`, overall `counts`, and a `changes` array. Each item includes `section`, `name`, `status` (`added`, `removed`, `modified`), `before`, and `after`. For wheels, dependency values are lists of strings. Missing values are represented by `null`. The sensitive-data warning also applies to comparisons.

@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Onmaynec/packdelta/raw/main/schemas/policy-v1.schema.json",
-  "title": "Политика Packdelta, формат 1",
-  "description": "Структурная проверка. Полная проверка путей, дублирующихся ключей JSON и шаблонов выполняется validate-policy.",
+  "title": "Packdelta policy, format 1",
+  "description": "Structural validation. Full validation of paths, duplicate JSON keys, and patterns is performed by validate-policy.",
   "type": "object",
   "additionalProperties": false,
   "properties": {

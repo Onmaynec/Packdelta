@@ -1,4 +1,4 @@
-name: Выпуск релиза
+name: Publish release
 
 on:
   push:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Проверка версии и ссылки
+      - name: Verify version and ref
         id: version
         run: |
           python - <<'PY'
@@ -50,7 +50,7 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: python scripts/build_release.py --verify-reproducible
       - run: python scripts/test_release_contract.py
-      - name: Проверка релизных файлов
+      - name: Verify release files
         run: |
           cd dist
           sha256sum --check SHA256SUMS.txt
@@ -92,7 +92,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Проверка комплекта перед публикацией
+      - name: Verify release bundle before publication
         env:
           RELEASE_TAG: ${{ needs.build.outputs.tag }}
         run: |
@@ -100,7 +100,7 @@ jobs:
           cd release
           sha256sum --check SHA256SUMS.txt
           python "packdelta-$version.pyz" verify-manifest . release-manifest.json "packdelta-$version.pyz" "packdelta-$version-py3-none-any.whl" SHA256SUMS.txt --format json
-      - name: Публикация релиза на GitHub
+      - name: Publish GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ needs.build.outputs.tag }}
@@ -113,7 +113,7 @@ jobs:
           test "$(git rev-parse 'FETCH_HEAD^{commit}')" = "$(git rev-parse HEAD)"
           gh release create "$RELEASE_TAG" release/* --verify-tag --title "$RELEASE_TAG" --notes-file "docs/releases/$RELEASE_TAG.md"
   smoke:
-    name: Проверка опубликованного Action
+    name: Verify published Action
     needs: publish
     strategy:
       fail-fast: false
@@ -125,13 +125,13 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Подготовить сборку
+      - name: Prepare build
         shell: bash
         run: |
           mkdir -p sample
           printf 'Packdelta\n' > sample/README.md
           printf '%s\n' '{"path_budgets":[{"pattern":"**","max_expanded_bytes":0}]}' > strict-policy.json
-      - name: Проверить через опубликованный zipapp
+      - name: Check using published zipapp
         id: check
         uses: ./
         with:
@@ -139,7 +139,7 @@ jobs:
           inventory-output: sample-inventory.json
           report-output: sample-report.json
           annotations: "true"
-      - name: Проверить результат
+      - name: Verify result
         shell: bash
         env:
           PASSED: ${{ steps.check.outputs.passed }}
@@ -155,7 +155,7 @@ jobs:
           test -s "$REPORT"
           python -c "import json; assert json.load(open('sample-report.json'))['passed'] is True"
           python -c "import json; assert json.load(open('sample-inventory.json'))['artifact']['file_count'] == 1"
-      - name: Проверить отклонение сборки политикой
+      - name: Verify policy rejects the build
         id: reject
         uses: ./
         continue-on-error: true
@@ -165,7 +165,7 @@ jobs:
           inventory-output: rejected-inventory.json
           report-output: rejected-report.json
           annotations: "true"
-      - name: Проверить код отказа
+      - name: Verify rejection exit code
         shell: bash
         env:
           OUTCOME: ${{ steps.reject.outcome }}

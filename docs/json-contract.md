@@ -1,59 +1,59 @@
-# Контракт JSON-отчётов
+# JSON report contract
 
-Все команды с `--format json` возвращают один JSON-объект в stdout при завершении с кодом 0 или 1. Ошибки ввода, превышения лимитов сканирования и прерывания не обязаны возвращать JSON; диагностика идёт в stderr. Не пытайтесь сначала разбирать stdout, не проверив код завершения.
+All commands with `--format json` return one JSON object to stdout on exit code 0 or 1. Input errors, exceeded scan limits, and interruptions need not return JSON; diagnostics go to stderr. Check the exit code before attempting to parse stdout.
 
-Схема: [report-v1.schema.json](../schemas/report-v1.schema.json), JSON Schema Draft 2020-12. Она описывает структуру результатов версии 0.9.0, в том числе необязательные поля и варианты отчётов. Схема самодостаточна: все ссылки локальные, сеть для проверки не нужна.
+Schema: [report-v1.schema.json](../schemas/report-v1.schema.json), JSON Schema Draft 2020-12. It describes the result structure for version 0.9.0, including optional fields and report variants. The schema is self-contained: all references are local and validation requires no network.
 
-## Команды и примеры
+## Commands and examples
 
-| Команда | Примеры JSON |
+| Command | JSON examples |
 | --- | --- |
-| `inspect` | [Полный](../schemas/examples/inspect.json), [с фильтром](../schemas/examples/inspect-filtered.json) |
-| `diff` | [Обычный](../schemas/examples/diff.json), [с переименованиями](../schemas/examples/diff-renames.json), [группы](../schemas/examples/diff-groups.json), [краткий с фильтром](../schemas/examples/diff-summary.json) |
-| `check` | [Успех](../schemas/examples/check-pass.json), [нарушения](../schemas/examples/check-fail.json) |
+| `inspect` | [Full](../schemas/examples/inspect.json), [filtered](../schemas/examples/inspect-filtered.json) |
+| `diff` | [Ordinary](../schemas/examples/diff.json), [renames](../schemas/examples/diff-renames.json), [groups](../schemas/examples/diff-groups.json), [filtered summary](../schemas/examples/diff-summary.json) |
+| `check` | [Pass](../schemas/examples/check-pass.json), [violations](../schemas/examples/check-fail.json) |
 | `metadata` | [npm](../schemas/examples/metadata-npm.json), [wheel](../schemas/examples/metadata-wheel.json) |
 | `metadata-diff` | [npm](../schemas/examples/metadata-diff-npm.json), [wheel](../schemas/examples/metadata-diff-wheel.json) |
-| `verify-wheel` | [Успех](../schemas/examples/verify-wheel.json), [несоответствие RECORD](../schemas/examples/verify-wheel-fail.json) |
-| `duplicates` | [Полный](../schemas/examples/duplicates.json), [с фильтром](../schemas/examples/duplicates-filtered.json) |
-| `validate-policy` | [Требования политики](../schemas/examples/validate-policy.json) |
-| `validate-inventory` | [Успех](../schemas/examples/validate-inventory.json) |
-| `compression` | [Полный](../schemas/examples/compression.json), [краткий с фильтром](../schemas/examples/compression-summary.json) |
-| `diff --zip-metadata` | [Подробный](../schemas/examples/diff-zip-metadata.json), [группы и сжатие](../schemas/examples/diff-zip-metadata-groups.json), [краткий](../schemas/examples/diff-zip-metadata-summary.json) |
-| `check` с бюджетами ZIP | [Нарушения](../schemas/examples/check-compressed-fail.json) |
-| `diff --compressed` | [Подробный](../schemas/examples/diff-compressed.json), [группы](../schemas/examples/diff-compressed-groups.json), [краткий](../schemas/examples/diff-compressed-summary.json) |
-| `manifest` | [Манифест](../schemas/examples/manifest.json) |
-| `manifest-diff` | [Полный](../schemas/examples/manifest-diff.json), [краткий](../schemas/examples/manifest-diff-summary.json) |
-| `verify-manifest` | [Успех](../schemas/examples/verify-manifest.json), [нарушения](../schemas/examples/verify-manifest-fail.json) |
+| `verify-wheel` | [Pass](../schemas/examples/verify-wheel.json), [RECORD mismatch](../schemas/examples/verify-wheel-fail.json) |
+| `duplicates` | [Full](../schemas/examples/duplicates.json), [filtered](../schemas/examples/duplicates-filtered.json) |
+| `validate-policy` | [Policy requirements](../schemas/examples/validate-policy.json) |
+| `validate-inventory` | [Pass](../schemas/examples/validate-inventory.json) |
+| `compression` | [Full](../schemas/examples/compression.json), [filtered summary](../schemas/examples/compression-summary.json) |
+| `diff --zip-metadata` | [Detailed](../schemas/examples/diff-zip-metadata.json), [groups and compression](../schemas/examples/diff-zip-metadata-groups.json), [summary](../schemas/examples/diff-zip-metadata-summary.json) |
+| `check` with ZIP budgets | [Violations](../schemas/examples/check-compressed-fail.json) |
+| `diff --compressed` | [Detailed](../schemas/examples/diff-compressed.json), [groups](../schemas/examples/diff-compressed-groups.json), [summary](../schemas/examples/diff-compressed-summary.json) |
+| `manifest` | [Manifest](../schemas/examples/manifest.json) |
+| `manifest-diff` | [Full](../schemas/examples/manifest-diff.json), [summary](../schemas/examples/manifest-diff-summary.json) |
+| `verify-manifest` | [Pass](../schemas/examples/verify-manifest.json), [violations](../schemas/examples/verify-manifest-fail.json) |
 
-Примеры получены запуском CLI на небольших воспроизводимых тестовых архивах. Набор тестов пересоздаёт эти архивы и сравнивает фактические результаты с примерами, а также проверяет их настоящим валидатором JSON Schema.
+Examples were produced by running the CLI on small, reproducible test archives. The tests recreate these archives, compare actual results with the examples, and check them using a real JSON Schema validator.
 
-## Чтение отчёта
+## Reading reports
 
-- `schema_version` — целочисленная версия формата отчёта, не версия программы. Сейчас значение 1.
-- `command` определяет набор полей. Для `diff` дополнительно учитывайте `detail`: отсутствие означает отдельные изменения файлов, `summary` — только итог, `groups` — группы каталогов.
-- Все величины размеров — целые байты. Дельта может быть отрицательной; `archive_bytes` и `archive_delta_bytes` могут быть `null`, если показатель недоступен.
-- `selection.full` содержит размеры и количество файлов до применения фильтров. Основные показатели относятся к выбранным файлам.
-- `executable: null` означает отсутствие сведений о праве на выполнение, а не запрет выполнения.
-- Для нарушений политики используйте `rule` и структурированные поля. `message` предназначен для человека и не должен разбираться как протокол.
-- Отсутствие необязательного поля отличается от нуля, пустого массива или `null`. Например, отсутствие `counts.renamed` означает, что режим переименований не включён.
-- Объект `zip_metadata` в `diff` присутствует только с `--zip-metadata`; порядок, поля и структура описаны в [справочнике](reproducibility.md).
-- Объект `compression` в `diff` добавляется только с флагом `--compressed`. Структура изменений, коэффициент и ограничения описаны в [справочнике](compression.md).
-- Манифест проверяется отдельно по правилам [входного формата](manifests.md); `verify-manifest` возвращает число проверенных файлов и нарушения.
-- `--limit` не сокращает JSON; выбранный режим сравнения и фильтры могут менять его состав.
+- `schema_version` is the integer report format version, not the program version. Currently 1.
+- `command` determines the field set. For `diff`, also consider `detail`: absence means individual file changes, `summary` means totals only, and `groups` means directory groups.
+- All size values are integer bytes. Deltas may be negative; `archive_bytes` and `archive_delta_bytes` may be `null` if unavailable.
+- `selection.full` contains sizes and file counts before filtering. Main metrics relate to selected files.
+- `executable: null` means executable permission information is unavailable, not that execution is forbidden.
+- For policy violations, use `rule` and structured fields. `message` is intended for humans and should not be parsed as a protocol.
+- An omitted optional field differs from zero, an empty array, or `null`. For example, absence of `counts.renamed` means rename detection is disabled.
+- The `zip_metadata` object in `diff` appears only with `--zip-metadata`; order, fields, and structure are described in the [reference](reproducibility.md).
+- The `compression` object in `diff` is added only with `--compressed`. Change structure, ratio, and limitations are described in the [reference](compression.md).
+- A manifest is independently validated against the [input format](manifests.md); `verify-manifest` returns the checked file count and violations.
+- `--limit` does not truncate JSON; the chosen comparison mode and filters may affect its contents.
 
-## Проверка структуры
+## Structural validation
 
-Из корня репозитория (сторонняя зависимость нужна только для проверки схемы, а не для запуска Packdelta):
+From the repository root (the third-party dependency is needed only for schema validation, not for running Packdelta):
 
 ```sh
 python -m pip install -r requirements-test.txt
 python -m unittest discover -s tests -v
 ```
 
-В собственном приложении можно использовать любой валидатор Draft 2020-12. Схема проверяет типы и состав полей, но не доказывает корректность арифметики, соответствие хешей содержимому архива или безопасность путей. Для полной проверки сохранённого списка используйте `packdelta validate-inventory`. Для проверки файлов нужен исходный доверенный артефакт.
+In your own application, use any Draft 2020-12 validator. The schema checks types and field structure but does not prove arithmetic correctness, hashes matching archive contents, or path safety. Use `packdelta validate-inventory` for full saved inventory validation. Checking files requires the original trusted artifact.
 
-## Совместимость
+## Compatibility
 
-В пределах схемы 1 допускается добавление новых полей и команд без удаления или изменения смысла существующих полей. Потребителю следует игнорировать незнакомые поля, проверять `command` и `schema_version`, а незнакомые значения перечислений обрабатывать явно. Схема описывает текущую версию CLI; для новых команд и вариантов может потребоваться более свежая редакция схемы 1. При несовместимом изменении структуры номер схемы будет увеличен.
+Within schema 1, new fields and commands may be added without removing or changing the meaning of existing fields. Consumers should ignore unknown fields, check `command` and `schema_version`, and handle unknown enum values explicitly. The schema describes the current CLI version; new commands and variants may require a newer revision of schema 1. Incompatible structural changes will increase the schema version.
 
-Сохранённый полный `inspect` — отдельный входной формат с более строгими требованиями. Для использования в качестве базовой сборки не добавляйте поля в `artifact` и записи `files`, не применяйте фильтры и не изменяйте пути или хеши. Отчёт версии 0.2.1 хранится в [тестовых данных](../tests/fixtures/inspect-v0.2.1.json) и проверяется текущей командой `validate-inventory` и сравнением с исходным архивом. Список не подписан и не удостоверяет происхождение релиза.
+A saved full `inspect` is a separate input format with stricter requirements. For baseline use, do not add fields to `artifact` and `files` entries, apply filters, or modify paths or hashes. The version 0.2.1 report is stored in [test data](../tests/fixtures/inspect-v0.2.1.json) and verified by the current `validate-inventory` command and comparison against the source archive. The inventory is unsigned and does not establish release provenance.

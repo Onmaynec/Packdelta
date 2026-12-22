@@ -1,8 +1,8 @@
-# Порядок выпуска релиза
+# Release procedure
 
-1. Для разработки используйте следующую версию с суффиксом `.devN`, не меняя опубликованные ссылки. Перед выпуском уберите суффикс в `pyproject.toml` и `src/packdelta/__init__.py`, обновите версию Action, fallback в `scripts/action_check.py`, README и примеры.
-2. Обновите `CHANGELOG.md` и создайте файл `docs/releases/vX.Y.Z.md`.
-3. Запустите тесты и соберите релизные файлы локально с Python 3.12:
+1. For development, use the next version with a `.devN` suffix and leave published links unchanged. Before releasing, remove the suffix in `pyproject.toml` and `src/packdelta/__init__.py`, update the Action version, fallback in `scripts/action_check.py`, README, and examples.
+2. Update `CHANGELOG.md` and create `docs/releases/vX.Y.Z.md`.
+3. Run tests and build the release files locally with Python 3.12:
 
        python -m pip install "setuptools>=77" wheel
        python -m pip install --no-build-isolation .
@@ -10,14 +10,14 @@
        python -m unittest discover -s tests -v
        python scripts/build_release.py --verify-reproducible
 
-4. Запустите `python scripts/test_release_contract.py`: проверка содержимого wheel/zipapp, версий, контрольных сумм и установки в чистое окружение без сети.
-5. Дождитесь успешных проверок CI для релизного коммита.
-6. Создайте и отправьте аннотированный тег `vX.Y.Z` от проверенного коммита, достижимого из `main`. Релизные ветки не требуются. Процесс выпуска проверит версию, происхождение коммита и метаданные, соберёт файлы, сверит `SHA256SUMS.txt`, создаст и проверит `release-manifest.json` и опубликует GitHub Release для существующего тега.
+4. Run `python scripts/test_release_contract.py`: check wheel/zipapp contents, versions, checksums, and offline installation in a clean environment.
+5. Wait for successful CI checks for the release commit.
+6. Create and push an annotated tag `vX.Y.Z` from a verified commit reachable from `main`. Release branches are not required. The release process verifies the version, commit origin, and metadata; builds files, verifies `SHA256SUMS.txt`, creates and validates `release-manifest.json`, and publishes a GitHub Release for the existing tag.
 
-Сборщик формирует четыре файла из чистого снимка исходников; режим --verify-reproducible сравнивает хеши двух сборок в одном окружении до переноса в dist. CI сохраняет проверенные комплекты кандидата и benchmark, но не публикует dev-версии. Workflow публикации требует аннотированный тег.
+The builder produces four files from a clean source snapshot; --verify-reproducible compares hashes of two builds in the same environment before moving them to dist. CI saves verified candidate bundles and benchmarks but does not publish dev versions. The publication workflow requires an annotated tag.
 
-Не изменяйте опубликованные теги. Исправления выпускаются в новой версии. Не указывайте способ установки из реестра пакетов до фактической регистрации и публикации пакета.
+Do not modify published tags. Fixes ship in a new version. Do not advertise installation from a package registry until the package has actually been registered and published.
 
-## Язык ведения проекта
+## Project language
 
-README, документация, история изменений, задачи, описания Pull Requests, коммиты и релизные заметки ведутся на русском языке. Программные идентификаторы, команды и оригинальный текст лицензии MIT сохраняются без перевода. Опубликованные теги и история коммитов не переписываются из-за смены языка документации.
+English is the primary language for the README, documentation, changelog, issues, pull request descriptions, maintainer comments, commit messages, and release notes. Program identifiers, commands, and the original MIT License text remain unchanged. Published tags and commit history are not rewritten when the documentation language changes.
