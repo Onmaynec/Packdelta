@@ -134,8 +134,8 @@ class ActionTests(unittest.TestCase):
                 self.assertEqual(action_main({}), 2)
             stdout.flush()
             stderr.flush()
-            self.assertIn("кодом 2", out.getvalue().decode("utf-8"))
-            self.assertIn("не указан путь", err.getvalue().decode("utf-8"))
+            self.assertIn("exit code 2", out.getvalue().decode("utf-8"))
+            self.assertIn("artifact path is required", err.getvalue().decode("utf-8"))
 
     def test_checksum_and_version(self):
         data = b"app"

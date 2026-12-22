@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Onmaynec/packdelta/raw/main/schemas/report-v1.schema.json",
-  "title": "JSON-отчёты Packdelta, версия схемы 1",
-  "description": "Структура отчётов CLI. Дополнительные поля разрешены; смысловые проверки выполняет Packdelta.",
+  "title": "Packdelta JSON reports, schema version 1",
+  "description": "CLI report structure. Additional fields are allowed; semantic validation is performed by Packdelta.",
   "oneOf": [
     {
       "$ref": "#/$defs/inspectReport"

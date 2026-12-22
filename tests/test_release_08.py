@@ -242,7 +242,7 @@ class Release08ActionTests(unittest.TestCase):
             self.assertEqual(sum(line.startswith("::error title=Packdelta::") for line in lines), 10)
             self.assertEqual(sum(line.startswith("::warning title=Packdelta::") for line in lines), 1)
             self.assertIn("%2525", out.getvalue())
-            self.assertIn("превышение 1", out.getvalue())
+            self.assertIn("excess 1", out.getvalue())
             self.assertEqual(len(json.loads(report.read_text(encoding="utf-8"))["findings"]), 12)
             self.assertIn("12 policy findings", summary.read_text(encoding="utf-8"))
             self.assertIn(f"report={report}\n", output.read_text(encoding="utf-8"))

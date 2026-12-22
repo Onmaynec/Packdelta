@@ -1,9 +1,9 @@
 # GitHub Action
 
-Используйте Packdelta после шага сборки. Action работает на GitHub-hosted runners с Linux, Windows и macOS, устанавливает Python 3.12 через setup-python и загружает переносимый zipapp из публичных релизов Packdelta.
+Use Packdelta after the build step. The Action runs on GitHub-hosted Linux, Windows, and macOS runners, installs Python 3.12 through setup-python, and downloads the portable zipapp from Packdelta's public releases.
 
 ```yaml
-- name: Проверить релиз
+- name: Check release
   id: packdelta
   uses: Onmaynec/packdelta@v0.9.0
   with:
@@ -15,32 +15,32 @@
     annotations: "true"
 ```
 
-Пути отсчитываются от рабочего каталога задания. Для базовой сборки необходимо заранее получить старый архив или сохранённый список файлов.
+Paths are relative to the job working directory. Obtain the old archive or saved inventory in advance for baseline checks.
 
-| Вход | По умолчанию | Назначение |
+| Input | Default | Purpose |
 | --- | --- | --- |
-| `artifact` | обязательный | Архив или каталог новой сборки |
-| `policy` | пусто | JSON-файл политики |
-| `baseline` | пусто | Старый архив, каталог или полный список файлов |
-| `inventory-output` | пусто | Новый полный список JSON после успешной проверки (Packdelta 0.5 или новее) |
-| `report-output` | пусто | Новый полный JSON-отчёт при кодах 0 и 1 (Packdelta 0.8 или новее) |
-| `annotations` | false | До 10 отдельных аннотаций нарушений и предупреждение о сокращении |
-| `version` | `v0.9.0` | Версия zipapp из публичных релизов |
-| `strip-components` | `0` | Удалить начальные компоненты пути новой сборки |
-| `strip-baseline` | `0` | Удалить компоненты пути базовой сборки; для JSON не применяется |
+| `artifact` | Required | New build archive or directory |
+| `policy` | Empty | JSON policy file |
+| `baseline` | Empty | Old archive, directory, or complete inventory |
+| `inventory-output` | Empty | New complete JSON inventory after a successful check (Packdelta 0.5 or later) |
+| `report-output` | Empty | New complete JSON report on exit codes 0 and 1 (Packdelta 0.8 or later) |
+| `annotations` | false | Up to 10 individual violation annotations and a truncation warning |
+| `version` | `v0.9.0` | Zipapp version from public releases |
+| `strip-components` | `0` | Strip leading path components from the new build |
+| `strip-baseline` | `0` | Strip baseline path components; not applicable to JSON |
 
-При работе с npm-пакетами обычно нужен параметр `strip-components: 1`.
+For npm packages, `strip-components: 1` is usually needed.
 
-## Результат
+## Result
 
-Markdown-отчёт добавляется в сводку задания GitHub Actions. Шаг завершается с кодом команды `check`, выводит `passed` (`true` или `false`), `exit-code` (строка с кодом завершения) `inventory` (путь сохранённого списка, если задан и проверка прошла) и `report` (путь полного JSON при коде 0 или 1, если задан). Если нарушена политика, код равен 1, при некорректной сборке или ошибке загрузки — 2. В сводке видны счётчики нарушений по всем правилам и величины превышений. При сокращении таблицы указано, сколько нарушений показано из общего числа. Для бюджетов прироста и запрета новых расширений обязательно передайте `baseline`.
+A Markdown report is added to the GitHub Actions job summary. The step exits with the `check` command's code and outputs `passed` (`true` or `false`), `exit-code` (exit code string), `inventory` (saved inventory path if supplied and check passed), and `report` (full JSON path on code 0 or 1 if supplied). Policy violations return 1; invalid builds or download errors return 2. The summary shows violation counts across all rules and excess values. Truncated tables show how many violations are displayed out of the total. For growth budgets and prohibiting new extensions, supply `baseline`.
 
-Снимок не создаётся при ошибке или нарушении политики. Путь должен находиться вне проверяемого каталога, родительский каталог уже должен существовать, а целевой файл — отсутствовать. Action сам не загружает список в хранилище артефактов; пример с `upload-artifact` и `download-artifact` приведён в [inventories.md](inventories.md).
+An inventory is not created on errors or policy violations. The path must be outside the checked directory, the parent directory must already exist, and the target file must not exist. The Action does not upload inventories to artifact storage itself; see an example using `upload-artifact` and `download-artifact` in [inventories.md](inventories.md).
 
-## Полный отчёт и аннотации
+## Full report and annotations
 
 ```yaml
-- name: Проверить сборку
+- name: Check build
   id: check
   uses: Onmaynec/packdelta@v0.9.0
   with:
@@ -48,7 +48,7 @@ Markdown-отчёт добавляется в сводку задания GitHub
     policy: release-policy.json
     report-output: packdelta-report.json
     annotations: "true"
-- name: Сохранить результат
+- name: Upload result
   if: always() && steps.check.outputs.report != ''
   uses: actions/upload-artifact@v4
   with:
@@ -56,12 +56,12 @@ Markdown-отчёт добавляется в сводку задания GitHub
     path: ${{ steps.check.outputs.report }}
 ```
 
-`report-output` сохраняет весь JSON, включая все нарушения, при успешной проверке и при отклонении политикой. Существующий путь не заменяется. Он должен находиться вне проверяемых каталогов и отличаться от `inventory-output`. Родительский каталог должен существовать. Снимок и отчёт записываются атомарно по отдельности; общей транзакции двух файлов нет. При ошибке сохранения шаг завершится с кодом 2.
+`report-output` saves the entire JSON, including every violation, on success and policy rejection. An existing path is not overwritten. It must be outside checked directories and different from `inventory-output`. The parent directory must exist. Inventory and report are written atomically and separately; there is no transaction spanning both files. A save error causes exit code 2.
 
-При `annotations: "true"` первые десять нарушений появляются как аннотации ошибки. Для числовых ограничений показаны фактическое значение, лимит и превышение; при большем числе нарушений выдаётся одно предупреждение. Пути и строки экранируются, чтобы данные архивов и политик не создавали команды workflow. Аннотации не привязываются к строкам исходного кода: пути относятся к содержимому архива. Если указан только флаг аннотаций, отчёт читается из временного файла; для сохранения передайте `report-output`. Проверка выполняется один раз.
+With `annotations: "true"`, the first ten violations appear as error annotations. Numeric limits display actual values, limits, and excess; one warning is emitted when more violations exist. Paths and strings are escaped so archive and policy data cannot create workflow commands. Annotations are not tied to source code lines: paths refer to archive contents. If only annotations are enabled, the report is read from a temporary file; supply `report-output` to save it. The check runs once.
 
-Новые входы требуют zipapp v0.8.0 или новее; с отключёнными новыми входами сохраняется совместимость со старыми версиями.
+New inputs require zipapp v0.8.0 or later; compatibility with older versions is retained when new inputs are disabled.
 
-## Загрузка
+## Download
 
-Action не использует токен GitHub и не требует прав записи. Он сверяет контрольную сумму zipapp с `SHA256SUMS.txt` того же релиза до запуска. Это обнаруживает повреждения скачанного файла, но не заменяет проверку происхождения релиза. Для фиксации исходников Action в критичных CI-процессах используйте полный SHA коммита вместо тега. Нужен доступ к публичным релизам GitHub; в закрытой сети установите заранее проверенный wheel или zipapp и вызывайте CLI напрямую.
+The Action does not use a GitHub token or require write permissions. It verifies the zipapp checksum against `SHA256SUMS.txt` from the same release before execution. This detects download corruption but is not a substitute for verifying release provenance. To pin the Action source in critical CI workflows, use the full commit SHA instead of a tag. Access to public GitHub releases is required; in a private network, install a pre-verified wheel or zipapp and call the CLI directly.

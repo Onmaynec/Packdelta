@@ -1,80 +1,80 @@
 <p align="center">
-  <img src=".github/assets/wordmark.svg" alt="Packdelta" width="680">
+  <img src=".github/assets/wordmark.svg" alt="Packdelta" width="840">
 </p>
 
 <p align="center">
-  <b>Проверяйте содержимое релиза до публикации.</b>
+  <b>Inspect release contents before publishing.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Onmaynec/packdelta/actions/workflows/ci.yml"><img src="https://github.com/Onmaynec/packdelta/actions/workflows/ci.yml/badge.svg" alt="Проверки CI"></a>
-  <a href="https://github.com/Onmaynec/packdelta/releases/latest"><img src="https://img.shields.io/github/v/release/Onmaynec/packdelta" alt="Последний релиз"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/Onmaynec/packdelta" alt="Лицензия"></a>
+  <a href="https://github.com/Onmaynec/packdelta/actions/workflows/ci.yml"><img src="https://github.com/Onmaynec/packdelta/actions/workflows/ci.yml/badge.svg" alt="CI checks"></a>
+  <a href="https://github.com/Onmaynec/packdelta/releases/latest"><img src="https://img.shields.io/github/v/release/Onmaynec/packdelta" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Onmaynec/packdelta" alt="License"></a>
 </p>
 
-Packdelta проверяет готовую сборку, которую получит пользователь, а не исходный код. Сравнивайте версии, находите причины роста размера архива и обнаруживайте файлы, которые не должны попадать в релиз.
+Packdelta inspects the finished build your users will receive, not the source code. Compare releases, find the causes of archive size growth, and identify files that should never ship.
 
-Утилита работает локально, не распаковывает архивы и не требует ничего, кроме Python.
+The tool runs locally without extracting archives and requires nothing beyond Python.
 
 <p align="center">
-  <img src=".github/assets/demo.svg" alt="Сравнение двух релизных архивов с помощью Packdelta" width="840">
+  <img src=".github/assets/demo.svg" alt="Packdelta diff command showing two additions, one removal, three modifications, and 3.0 MiB of logical size growth" width="840">
 </p>
 
-## Установка
+## Installation
 
-Ветка подготовки 1.0 имеет версию `1.0.0.dev2`; примеры установки относятся к предыдущему релизу 0.9.0 после его публикации. [Приёмка 1.0](docs/production-readiness.md).
+The 1.0 preparation branch is at version `1.0.0.dev2`; the installation examples refer to the previous 0.9.0 release once published. [1.0 acceptance criteria](docs/production-readiness.md).
 
-Версия 0.9.0 добавляет команды `manifest-diff` и `validate-policy`. Готовые пакеты доступны после публикации соответствующего тега в разделе релизов. [Контракт CLI и обновление](docs/cli-contract.md).
+Version 0.9.0 introduces the `manifest-diff` and `validate-policy` commands. Built packages are available in Releases after the corresponding tag is published. [CLI contract and upgrades](docs/cli-contract.md).
 
-Скачайте переносимый файл `packdelta-0.9.0.pyz` из раздела [релизов](https://github.com/Onmaynec/packdelta/releases) и запустите:
+Download the portable `packdelta-0.9.0.pyz` from [Releases](https://github.com/Onmaynec/packdelta/releases) and run:
 
 ```sh
 python packdelta-0.9.0.pyz --help
 ```
 
-Можно также установить готовый wheel-пакет:
+Alternatively, install the prebuilt wheel:
 
 ```sh
 python -m pip install packdelta-0.9.0-py3-none-any.whl
 packdelta --version
 ```
 
-Требуется Python 3.10 или новее. В Windows замените `python` на `py -3`, если Python не добавлен в PATH. Для установки из локальной копии репозитория выполните `python -m pip install .`.
+Python 3.10 or later is required. On Windows, replace `python` with `py -3` if Python is not on your PATH. To install from a local checkout, run `python -m pip install .`.
 
-## Использование
+## Usage
 
-Просмотр содержимого архива:
+Inspect an archive:
 
 ```sh
 packdelta inspect dist/app.zip
 ```
 
-Сравнение старой версии с новой:
+Compare an older release with a newer one:
 
 ```sh
 packdelta diff releases/app-v1.zip dist/app-v2.zip
 ```
 
-Архивы и каталоги обрабатываются одинаково. Чтобы исключить из сравнения внешний каталог, имя которого содержит номер версии, удалите первый компонент пути в каждом архиве:
+Archives and directories are handled alike. To ignore an outer directory whose name contains the version number, strip the first path component from each archive:
 
 ```sh
 packdelta diff v1.tgz v2.tgz --strip-before 1 --strip-after 1
 ```
 
-Изменения содержимого обнаруживаются даже при одинаковом размере файлов. Разница в суммарном размере файлов и размере самих архивов выводится отдельно. Степень сжатия, временные метки и порядок записей не считаются изменениями содержимого. Изменение права на выполнение определяется, если оба источника содержат соответствующие метаданные.
+Content changes are detected even when file sizes are identical. Changes in total file size and archive size are reported separately. Compression level, timestamps, and entry order are not considered content changes. Changes to executable permissions are detected if both sources provide the relevant metadata.
 
-### Переименования и перемещения
+### Renames and moves
 
-Если файл изменил путь, но сохранил содержимое, можно выделить его в отдельную категорию:
+If a file changes path but retains its content, it can be reported in a separate category:
 
 ```sh
 packdelta diff old.zip new.zip --detect-renames
 packdelta diff old.zip new.zip --detect-renames --group-by 1 --format json
 ```
 
-Сопоставляются только однозначные пары удалённых и добавленных файлов по размеру и SHA-256. Неоднозначные пары остаются отдельными добавлениями и удалениями. Без флага поведение не меняется; перемещение считается изменением при `--fail-on-change`. [Подробности об отчётах](docs/reports.md).
+Only unambiguous pairs of removed and added files are matched by size and SHA-256. Ambiguous pairs remain separate additions and removals. Without the flag, behavior is unchanged; a move counts as a change with `--fail-on-change`. [Report details](docs/reports.md).
 
-### Размер после сжатия
+### Compressed size
 
 ```sh
 packdelta compression dist/app.zip
@@ -82,39 +82,39 @@ packdelta compression dist/app.whl --include "assets/**" --summary-only
 packdelta diff old.zip new.zip --compressed --format html > report.html
 ```
 
-Для ZIP-контейнеров (включая wheel, APK и JAR) Packdelta показывает объём сжатых данных отдельных файлов и отдельно остальной объём архива. С флагом `--compressed` сравниваются также размеры и методы сжатия, даже если содержимое не изменилось. [Справочник по сжатию](docs/compression.md).
+For ZIP containers (including wheel, APK, and JAR), Packdelta reports the compressed data size of individual files separately from the rest of the archive. With `--compressed`, it also compares compressed sizes and compression methods, even if contents are unchanged. [Compression reference](docs/compression.md).
 
-### Воспроизводимость ZIP-сборок
+### ZIP build reproducibility
 
 ```sh
 packdelta diff old.zip new.zip --zip-metadata --compressed --fail-on-change
 ```
 
-Новый режим показывает изменения временных меток, флагов, атрибутов, методов, дополнительных полей и порядка записей центрального каталога. Комментарии сравниваются без вывода их содержимого. Это диагностика причин различий, а не доказательство побайтовой воспроизводимости. [Справочник](docs/reproducibility.md).
+This mode reports changes to timestamps, flags, attributes, methods, extra fields, and central directory entry order. Comments are compared without displaying their contents. It diagnoses differences rather than proving byte-for-byte reproducibility. [Reference](docs/reproducibility.md).
 
-### Сравнение без старого архива
+### Compare without the old archive
 
-Сохраните список файлов перед удалением предыдущей сборки:
+Save an inventory before deleting the previous build:
 
 ```sh
 packdelta inspect releases/app-v1.zip --format json > v1.json
 packdelta diff v1.json dist/app-v2.zip
 ```
 
-В JSON записываются пути, размеры, SHA-256 и доступные сведения о праве на выполнение. Оба аргумента `diff` могут быть такими списками. Для списка файлов также работает `check --baseline v1.json`. Сохраняйте его в UTF-8 с расширением `.json` и используйте только доверенные исходные данные: файл не подписан и сам по себе не доказывает происхождение сборки. Если нужен `--strip-components`, задайте его при создании списка.
+The JSON records paths, sizes, SHA-256 hashes, and available executable permission information. Both `diff` arguments can be such inventories. An inventory also works with `check --baseline v1.json`. Save it in UTF-8 with the `.json` extension and use only trusted source data: the file is unsigned and does not establish build provenance on its own. If you need `--strip-components`, specify it when creating the inventory.
 
-### Фильтрация путей
+### Path filtering
 
 ```sh
 packdelta inspect dist/app.zip --include "src/**" --exclude "**/*.map"
 packdelta diff old.zip new.zip --include "**/*.js" --include "**/*.css" --fail-on-change
 ```
 
-Указывайте шаблоны в кавычках, чтобы их не раскрывала оболочка. Несколько `--include` объединяются, а `--exclude` имеют приоритет. Синтаксис совпадает с [шаблонами политики](docs/policy.md). Фильтрация меняет только область отчёта: проверяются все записи архива, а результат `--fail-on-change` учитывает выбранные пути. Размер самого архива не распределяется между выбранными файлами. Отфильтрованный отчёт JSON нельзя использовать как полный список файлов для сравнения.
+Quote patterns to prevent shell expansion. Multiple `--include` patterns are combined, while `--exclude` takes precedence. The syntax matches [policy patterns](docs/policy.md). Filtering only changes the report scope: all archive entries are validated, while `--fail-on-change` considers selected paths. The archive size itself is not apportioned among selected files. A filtered JSON report cannot be used as a complete comparison inventory.
 
-### Большие сборки
+### Large builds
 
-Чтобы узнать, какие каталоги отвечают за рост размера, не выводя тысячи путей:
+Identify which directories account for size growth without listing thousands of paths:
 
 ```sh
 packdelta diff old.zip new.zip --group-by 1
@@ -123,44 +123,44 @@ packdelta diff old.zip new.zip --summary-only --fail-on-change
 packdelta inspect dist/app.zip --progress --format json > inventory.json
 ```
 
-Группировка показывает суммарный размер файлов до и после в каталогах, где есть изменения. `--summary-only` оставляет только общую статистику; оба режима по-прежнему обнаруживают изменения содержимого. `--progress` выводит ход чтения в stderr, не нарушая формат отчёта. [Подробнее о компактных отчётах](docs/reports.md).
+Grouping shows total file sizes before and after in directories with changes. `--summary-only` keeps only overall statistics; both modes still detect content changes. `--progress` prints reading progress to stderr without disrupting the report format. [Compact reports](docs/reports.md).
 
-### Метаданные пакетов
+### Package metadata
 
 ```sh
 packdelta metadata my-package-1.0.0.tgz
 packdelta metadata my_package-1.0.0-py3-none-any.whl --format json
 ```
 
-Для npm доступны зависимости, лицензия и требования к среде; для wheel — имя, версия, требования Python, зависимости с маркерами и теги совместимости. Пакеты не устанавливаются, исходный код и скрипты не запускаются. Команда читает только выбранные поля манифеста. [Поля и ограничения](docs/metadata.md).
+For npm, dependencies, license, and environment requirements are available; for wheels, name, version, Python requirements, dependencies with markers, and compatibility tags are available. Packages are not installed, and source code and scripts are not executed. The command reads only selected manifest fields. [Fields and limitations](docs/metadata.md).
 
-Чтобы проверить изменения зависимостей и требований между двумя релизами:
+Check changes in dependencies and requirements between two releases:
 
 ```sh
 packdelta metadata-diff app-1.0.0.tgz app-1.1.0.tgz
 packdelta metadata-diff old.whl new.whl --format markdown --fail-on-change
 ```
 
-Различия обнаруживаются по объявленным значениям, без разрешения зависимостей или вычисления диапазонов версий. При сравнении wheel требования одного дистрибутива с разными маркерами не теряются.
+Differences are based on declared values, without resolving dependencies or evaluating version ranges. When comparing wheels, requirements for the same distribution with different markers are retained.
 
-### Проверка целостности wheel
+### Wheel integrity verification
 
 ```sh
 packdelta verify-wheel dist/app-1.0.0-py3-none-any.whl
 ```
 
-Проверяет состав файлов, их размеры и заявленные в RECORD хеши. Архив не устанавливается. Это проверка внутренней согласованности, а не подтверждение происхождения пакета. [Подробности](docs/wheel-record.md).
+Checks file membership, sizes, and hashes declared in RECORD. The archive is not installed. This checks internal consistency, not package provenance. [Details](docs/wheel-record.md).
 
-### Дубликаты содержимого
+### Duplicate content
 
 ```sh
 packdelta duplicates dist/app.zip --format markdown
 packdelta duplicates inventory.json --include "assets/**" --fail-on-duplicates
 ```
 
-Файлы группируются по размеру и SHA-256. Отчёт показывает количество лишних копий и их логический объём; фактическая экономия места после удаления зависит от способа упаковки. Поддерживаются фильтры и полные сохранённые списки.
+Files are grouped by size and SHA-256. The report shows the number of redundant copies and their logical size; actual space savings after removal depend on packaging. Filters and complete saved inventories are supported.
 
-### Манифест релизных файлов
+### Release file manifest
 
 ```sh
 packdelta manifest dist app.zip app.whl --output release.json --format json
@@ -168,11 +168,11 @@ packdelta verify-manifest dist release.json app.zip app.whl
 packdelta manifest-diff old-release.json release.json --summary-only
 ```
 
-Укажите корневой каталог и относительные имена готовых файлов. Манифест хранит размеры и SHA-256 каждого файла, созданный список можно передать вместе с релизом. Проверка обнаруживает отсутствующие, изменённые и лишние в заданном списке файлы. Манифест не является цифровой подписью. [Подробности и пример CI](docs/manifests.md).
+Specify a root directory and relative names of finished files. The manifest records each file's size and SHA-256, and the generated list can ship with the release. Verification detects missing, changed, and unexpected files in the specified list. The manifest is not a digital signature. [Details and CI example](docs/manifests.md).
 
-## Проверки в CI
+## CI checks
 
-По умолчанию команда `check` обнаруживает ряд подозрительных имён файлов, в том числе `.env`, `.npmrc`, имена закрытых ключей и содержимое `.git`. Для дополнительных требований добавьте в репозиторий файл политики:
+By default, `check` detects several suspicious filenames, including `.env`, `.npmrc`, private key names, and contents of `.git`. For additional requirements, add a policy file to your repository:
 
 ```json
 {
@@ -188,13 +188,13 @@ packdelta validate-policy release-policy.json --format json
 packdelta check dist/app.zip --policy release-policy.json
 ```
 
-`validate-policy` проверяет конфигурацию и сообщает требования к базовой сборке и формату без сканирования артефакта.
+`validate-policy` validates the configuration and reports baseline and format requirements without scanning an artifact.
 
-При нарушении политики команда завершается с кодом 1. Укажите `--baseline old.zip` и параметр `max_growth_bytes` в политике, чтобы ограничить рост размера относительно предыдущей сборки.
+A policy violation causes exit code 1. Specify `--baseline old.zip` and the `max_growth_bytes` policy option to limit size growth relative to the previous build.
 
-Для npm-пакетов сначала выполните `npm pack` и передайте полученный архив `.tgz` в Packdelta. Если правила содержат пути относительно корня пакета, используйте `--strip-components 1` для удаления внешнего каталога `package/`.
+For npm packages, first run `npm pack` and pass the resulting `.tgz` archive to Packdelta. If rules use paths relative to the package root, use `--strip-components 1` to remove the outer `package/` directory.
 
-С версии 0.4 можно ограничивать рост отдельных каталогов или типов файлов:
+Since version 0.4, you can limit growth for individual directories or file types:
 
 ```json
 {
@@ -210,9 +210,9 @@ packdelta check dist/app.zip --policy release-policy.json
 packdelta check dist/app.zip --baseline previous.json --policy release-policy.json
 ```
 
-В отчёте о превышении видны фактическое значение, лимит и величина превышения.
+The violation report includes the actual value, limit, and excess.
 
-Чтобы контролировать лишние копии содержимого в CI, добавьте независимые лимиты в политику:
+To control redundant content copies in CI, add independent limits to the policy:
 
 ```json
 {
@@ -221,9 +221,9 @@ packdelta check dist/app.zip --baseline previous.json --policy release-policy.js
 }
 ```
 
-Первый лимит ограничивает логический объём лишних копий, второй — их количество (без первых экземпляров в каждой группе). Пустые дубликаты учитываются только в количестве.
+The first limit constrains the logical size of redundant copies, and the second constrains their count (excluding the first instance in each group). Empty duplicates count only toward the number of copies.
 
-Для ZIP можно контролировать сжатый объём и остаток размера контейнера:
+For ZIP, you can enforce compressed data size and remaining container size:
 
 ```json
 {
@@ -235,22 +235,22 @@ packdelta check dist/app.zip --baseline previous.json --policy release-policy.js
 }
 ```
 
-Бюджеты прироста сжатых данных требуют старый ZIP-архив, поскольку сохранённый список `inspect` не хранит сведения об упаковке. [Все правила](docs/policy.md).
+Compressed growth budgets require an older ZIP archive because a saved `inspect` inventory does not store packaging information. [All rules](docs/policy.md).
 
-После успешного прохождения политики можно сразу сохранить полный список для следующей сборки:
+After a successful policy check, you can immediately save a complete inventory for the next build:
 
 ```sh
 packdelta check dist/app.zip --policy release-policy.json --save-inventory current.json
 packdelta validate-inventory current.json
 ```
 
-Для сохранения полного результата `check` независимо от нарушения политики добавьте `--save-report report.json`. Новый отчёт не заменяет существующий файл.
+To save the full `check` result regardless of policy violations, add `--save-report report.json`. The new report does not overwrite an existing file.
 
-Файл записывается атомарно, существующие файлы не заменяются. Подробности и пример передачи списка между выпусками: [сохранённые списки](docs/inventories.md). Все параметры, синтаксис шаблонов и примеры приведены в [справочнике политик](docs/policy.md).
+The file is written atomically; existing files are not overwritten. For details and an example of passing an inventory between releases, see [saved inventories](docs/inventories.md). All options, pattern syntax, and examples are in the [policy reference](docs/policy.md).
 
 ### GitHub Actions
 
-Добавьте шаг после сборки артефакта:
+Add a step after building the artifact:
 
 ```yaml
 - uses: Onmaynec/packdelta@v0.9.0
@@ -261,11 +261,11 @@ packdelta validate-inventory current.json
     annotations: "true"
 ```
 
-Action скачивает zipapp указанной версии, сверяет SHA-256, проверяет сборку и добавляет отчёт в сводку задания. Нарушение политики приводит к ошибке шага; полный JSON можно сохранить и загрузить как артефакт даже при коде 1. Подробнее: [параметры Action](docs/github-action.md), [пример workflow](examples/github-actions.yml).
+The Action downloads the specified zipapp version, verifies SHA-256, checks the build, and adds a report to the job summary. A policy violation fails the step; the full JSON can be saved and uploaded as an artifact even with exit code 1. See [Action inputs and outputs](docs/github-action.md) and the [example workflow](examples/github-actions.yml).
 
-## Отчёты
+## Reports
 
-Все команды поддерживают `--format text|json|markdown|html`.
+All commands support `--format text|json|markdown|html`.
 
 ```sh
 packdelta diff old.zip new.zip --format html > report.html
@@ -273,39 +273,39 @@ packdelta check dist/app.zip --format markdown >> "$GITHUB_STEP_SUMMARY"
 packdelta inspect dist/app.zip --format json > inventory.json
 ```
 
-Текстовые, Markdown- и HTML-отчёты по умолчанию содержат до 50 строк на таблицу. Используйте `--limit 200`, чтобы увеличить число строк. JSON содержит полный результат выбранной области и режима отчёта, а также поле `schema_version`. При фильтрации появляется поле `selection` со сведениями о полной сборке. В обычных отчётах содержимое файлов не выводится; команды `metadata` и `metadata-diff` возвращают выбранные поля манифестов. В отчётах о целостности и дубликатах содержимое не выводится.
+Text, Markdown, and HTML reports contain up to 50 rows per table by default. Use `--limit 200` to increase the number of rows. JSON contains the complete result for the selected scope and report mode, along with the `schema_version` field. Filtering adds a `selection` field with information about the full build. Ordinary reports do not display file contents; `metadata` and `metadata-diff` return selected manifest fields. Integrity and duplicate reports do not display content.
 
-Для интеграций доступен [контракт JSON версии 1](docs/json-contract.md): машиночитаемая [схема](schemas/report-v1.schema.json) и [примеры результатов](schemas/examples).
+For integrations, see the [JSON version 1 contract](docs/json-contract.md), machine-readable [schema](schemas/report-v1.schema.json), and [example results](schemas/examples).
 
-## Поддерживаемые форматы
+## Supported formats
 
-| Формат | Расширения |
+| Format | Extensions |
 | --- | --- |
-| Каталог | Любой локальный каталог |
+| Directory | Any local directory |
 | ZIP | .zip, .whl, .jar, .war, .apk, .aab, .pyz |
 | TAR | .tar, .tar.gz, .tgz, .tar.bz2, .tbz2, .tar.xz, .txz |
-| Сохранённый список файлов | .json (для `diff`, `duplicates`, `validate-inventory` и `check --baseline`) |
+| Saved inventory | .json (for `diff`, `duplicates`, `validate-inventory`, and `check --baseline`) |
 
-Команды `inspect`, `diff` и `check` рассматривают сборки как контейнеры файлов. Команды `metadata` и `metadata-diff` дополнительно распознают npm и wheel. Утилита не анализирует исполняемые файлы и вложенные архивы.
+The `inspect`, `diff`, and `check` commands treat builds as file containers. The `metadata` and `metadata-diff` commands additionally recognize npm and wheels. The tool does not analyze executables or nested archives.
 
-## Коды завершения
+## Exit codes
 
-| Код | Значение |
+| Code | Meaning |
 | --- | --- |
-| 0 | Сканирование завершено, проверка пройдена |
-| 1 | Нарушение политики или наличие различий при `diff --fail-on-change` или `metadata-diff --fail-on-change` или `manifest-diff --fail-on-change`, дубликаты при `duplicates --fail-on-duplicates`, несоответствия RECORD или манифеста; изменения упаковки при `diff --compressed --fail-on-change` |
-| 2 | Ошибка использования, недоступный источник, некорректный архив или превышение лимита сканирования |
-| 130 | Выполнение прервано |
+| 0 | Scan completed, check passed |
+| 1 | Policy violation or differences with `diff --fail-on-change`, `metadata-diff --fail-on-change`, or `manifest-diff --fail-on-change`; duplicates with `duplicates --fail-on-duplicates`; RECORD or manifest mismatches; packaging changes with `diff --compressed --fail-on-change` |
+| 2 | Usage error, inaccessible source, invalid archive, or scan limit exceeded |
+| 130 | Interrupted |
 
-## Ограничения и безопасность
+## Limitations and security
 
-Лимиты сканирования по умолчанию: 100 000 записей, 512 МиБ на файл, 2 ГиБ общего размера файлов и 2 ГиБ размера архива. Изменить их можно через `--max-entries`, `--max-member-bytes`, `--max-total-bytes` или `--max-input-bytes`. Для метаданных TAR действуют отдельные ограничения. При чтении сохранённого списка JSON действует дополнительный предел 64 МиБ. Размеры в параметрах задаются в байтах.
+Default scan limits: 100,000 entries, 512 MiB per file, 2 GiB total file size, and 2 GiB archive size. Change them with `--max-entries`, `--max-member-bytes`, `--max-total-bytes`, or `--max-input-bytes`. TAR metadata has separate limits. Reading a saved JSON inventory has an additional 64 MiB limit. Size options are specified in bytes.
 
-Записи каталогов участвуют в проверке путей, но не включаются в итоговое число файлов. Ссылки, разрежённые записи TAR, специальные файлы, некорректные и конфликтующие пути отклоняются. Дублирующиеся пути и конфликты без учёта регистра запрещены даже на файловых системах, где регистр учитывается. При сканировании каталогов учитываются скрытые файлы, а правила `.gitignore` не применяются.
+Directory entries participate in path validation but are not counted as files. Links, sparse TAR entries, special files, invalid paths, and conflicting paths are rejected. Duplicate paths and case-insensitive conflicts are prohibited even on case-sensitive file systems. Directory scans include hidden files and do not apply `.gitignore` rules.
 
-Без режима анализа сжатия размер файлов означает логический объём, а не занятое место на диске. Команда `compression` и `diff --compressed` отдельно показывают сжатый объём записей ZIP. Файлы не извлекаются и не запускаются. Проверка имён не заменяет поиск секретов по содержимому: учётные данные могут находиться под произвольными именами. Проверяйте собственные или доверенные сборки, не используя утилиту в качестве изолированной среды для недоверенных архивов.
+Without compression analysis, file size means logical size, not disk usage. The `compression` command and `diff --compressed` separately report ZIP entry compressed size. Files are neither extracted nor executed. Filename checks are not a substitute for secret scanning: credentials can be stored under arbitrary names. Inspect your own or trusted builds; do not use the tool as a sandbox for untrusted archives.
 
-## Разработка
+## Development
 
 ```sh
 python -m pip install -e .
@@ -316,6 +316,6 @@ packdelta diff demo/app-v1.zip demo/app-v2.zip --strip-before 1 --strip-after 1
 python scripts/benchmark.py --files 10000 --runs 3
 ```
 
-Дополнительные материалы: [участие в разработке](CONTRIBUTING.md), [безопасность](SECURITY.md), [история изменений](CHANGELOG.md), [дорожная карта](docs/roadmap.md).
+Additional resources: [contributing](CONTRIBUTING.md), [security](SECURITY.md), [changelog](CHANGELOG.md), and [roadmap](docs/roadmap.md).
 
-Проект распространяется по лицензии MIT.
+The project is licensed under the MIT License.

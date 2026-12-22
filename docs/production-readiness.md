@@ -1,40 +1,40 @@
-# Приёмка Packdelta 1.0
+# Packdelta 1.0 acceptance
 
-Версия 1.0.0.dev2 — кандидат в разработке, не опубликованный релиз. Стабильный интерфейс закрепляется только после прохождения приёмки. Контракт: [CLI](cli-contract.md), [JSON](json-contract.md), [политики](policy.md).
+Version 1.0.0.dev2 is a development candidate, not a published release. The stable interface is established only after acceptance. Contracts: [CLI](cli-contract.md), [JSON](json-contract.md), [policies](policy.md).
 
-## Гарантии после приёмки
+## Guarantees after acceptance
 
-- Python 3.10+, Linux, Windows, macOS; без сетевого доступа и сторонних зависимостей во время работы CLI.
-- Схема отчётов 1 и коды 0/1/2/130. Новые поля отчётов могут добавляться; несовместимые изменения требуют новой версии формата и инструкции миграции.
-- Архивы не извлекаются и не запускаются. Ограничения размера и числа записей действуют по умолчанию. Утилита не является песочницей, сканером секретов по содержимому или системой проверки подписей.
+- Python 3.10+, Linux, Windows, macOS; no network access or third-party dependencies during CLI execution.
+- Report schema 1 and codes 0/1/2/130. New report fields may be added; incompatible changes require a new format version and migration instructions.
+- Archives are neither extracted nor executed. Size and entry-count limits apply by default. The tool is not a sandbox, content-based secret scanner, or signature verification system.
 
-## Проверки перед выпуском
+## Pre-release checks
 
-1. Завершить публикацию 0.9.0 и smoke-тест Action.
-2. Пройти матрицу CI и проверки wheel/zipapp на всех трёх ОС.
-3. Сравнить отчёты старого и нового CLI на собственных ZIP, TAR, wheel, npm и каталогах; проверить успешные и отклонённые политики, сохранённые списки и манифесты, лимиты, повреждённые входы. Зафиксировать результаты.
-4. Проверить обновление и откат в отдельных окружениях: хранить предыдущий wheel/zipapp и неизменные входы. Не изменять опубликованные теги.
-5. После приёмки убрать dev-суффикс, синхронизировать Action, примеры и документацию, подготовить заметки v1.0.0 и выполнить [порядок выпуска](maintainers.md).
-6. Проверить SHA-256, release-manifest.json и опубликованный Action. Только после этого считать выпуск стабильным.
+1. Complete 0.9.0 publication and the Action smoke test.
+2. Pass the CI matrix and wheel/zipapp checks on all three operating systems.
+3. Compare old and new CLI reports on your own ZIP, TAR, wheel, npm, and directory builds; check passing and rejected policies, saved inventories and manifests, limits, and corrupt inputs. Record results.
+4. Verify upgrade and rollback in separate environments: retain the prior wheel/zipapp and unchanged inputs. Do not modify published tags.
+5. After acceptance, remove the dev suffix, synchronize the Action, examples, and docs, prepare v1.0.0 notes, and follow the [release procedure](maintainers.md).
+6. Verify SHA-256, release-manifest.json, and the published Action. Only then consider the release stable.
 
-## Автоматизированная проверка миграции
+## Automated migration check
 
 ```sh
 python scripts/build_release.py
 python scripts/test_upgrade.py --previous v0.8.0
 ```
 
-Сценарий скачивает только явно выбранный опубликованный zipapp и SHA256SUMS.txt, сверяет сумму и запускает старый и новый CLI в отдельных процессах. Сравнивает отчёты на опубликованном zipapp, новом wheel и тестовых ZIP/TAR/каталогах, проверяет старые списки и манифесты новым CLI и повторяет проверку старой версией после отката. Сеть нужна только этому сценарию приёмки, не CLI. После выхода 0.9.0 повторить с `--previous v0.9.0`. Для собственных проверенных пакетов можно передать `--previous-app PATH --previous-sha256 HEX` без загрузки.
+The script downloads only the explicitly selected published zipapp and SHA256SUMS.txt, verifies the checksum, and runs old and new CLIs in separate processes. It compares reports on the published zipapp, new wheel, and test ZIP/TAR/directories, checks old inventories and manifests with the new CLI, and repeats verification with the old version after rollback. Network access is required only for this acceptance script, not the CLI. After 0.9.0 is released, repeat with `--previous v0.9.0`. For your own verified packages, supply `--previous-app PATH --previous-sha256 HEX` without downloading.
 
-## Воспроизводимость и производительность
+## Reproducibility and performance
 
 ```sh
 python scripts/build_release.py --verify-reproducible
 python scripts/benchmark.py --files 10000 --runs 3 --measure-memory
 ```
 
-Сборка выполняется дважды из чистых снимков исходников с одинаковым локальным набором инструментов. Проверяются SHA-256 wheel, zipapp, файла сумм и манифеста; только после проверки комплект переносится в dist. Это не гарантия совпадения байтов на разных ОС или версиях Python/setuptools/zlib. Для сравнения зафиксируйте окружение.
+Builds run twice from clean source snapshots using the same local toolchain. SHA-256 hashes of the wheel, zipapp, checksum file, and manifest are verified; only then is the bundle moved to dist. This does not guarantee identical bytes across operating systems or Python/setuptools/zlib versions. Pin the environment for comparisons.
 
-Benchmark измеряет медианное время отдельно от tracemalloc; peak_python_bytes — пик отслеживаемых Python-аллокаций, не RSS процесса. CI сохраняет результаты и пакеты кандидата как временные артефакты, не публикуя релиз. Фиксированных порогов времени пока нет.
+The benchmark measures median time separately from tracemalloc; peak_python_bytes is peak tracked Python allocations, not process RSS. CI saves results and candidate packages as temporary artifacts without publishing a release. There are no fixed timing thresholds yet.
 
-Проверки CI не заменяют приёмку на реальных сборках. Если найдены блокирующие дефекты, оставьте dev-версию и исправьте их до тега.
+CI checks do not replace acceptance testing on real builds. If blocking defects are found, retain the dev version and fix them before tagging.

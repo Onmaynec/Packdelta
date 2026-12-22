@@ -1,18 +1,18 @@
-name: Предложение по улучшению
-description: Предложить новый сценарий использования или доработку
-title: "[Улучшение] "
+name: Feature request
+description: Suggest a new use case or improvement
+title: "[Enhancement] "
 labels: ["enhancement"]
 body:
   - type: textarea
     id: problem
     attributes:
-      label: Какую задачу требуется решить?
+      label: What problem needs to be solved?
     validations:
       required: true
   - type: textarea
     id: proposed
     attributes:
-      label: Предлагаемое поведение
-      description: По возможности приведите пример команды или ожидаемого результата.
+      label: Proposed behavior
+      description: If possible, provide an example command or expected result.
     validations:
       required: true

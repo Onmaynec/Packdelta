@@ -1,50 +1,50 @@
-# Контракт CLI и переход к 1.0
+# CLI contract and transition to 1.0
 
-Этот документ закрепляет ожидаемое поведение в версии 0.9.0 и критерии стабильного выпуска 1.0.0. Предыдущий выпуск для обновления — v0.8.0; используйте v0.9.0 после публикации проверенного тега. Не переиспользуйте опубликованные версии и теги для новых артефактов.
+This document establishes expected behavior in version 0.9.0 and criteria for the stable 1.0.0 release. The previous upgrade release is v0.8.0; use v0.9.0 after the verified tag is published. Do not reuse published versions or tags for new artifacts.
 
-## Команды
+## Commands
 
-| Команда | Вход | Результат |
+| Command | Input | Result |
 | --- | --- | --- |
-| inspect | каталог/архив | полный или отфильтрованный список, логические размеры и SHA-256 |
-| diff | два каталога, архива или сохранённых списка | изменения файлов; группировка и краткий режим по запросу |
-| check | каталог/архив, опционально политика и baseline | нарушения с числовыми величинами, сохранение отчёта/списка |
-| metadata / metadata-diff | npm или wheel | ограниченный набор метаданных или его diff |
-| verify-wheel | wheel | проверка RECORD |
-| duplicates | каталог/архив/полный список | группы точных дублей |
-| validate-inventory | полный список JSON | структурная проверка |
-| compression | ZIP | сжатые объёмы и методы |
-| manifest / verify-manifest | явно указанные относительные пути и манифест | создание/проверка SHA-256 |
-| manifest-diff (0.9) | два манифеста | изменения относительных путей, хешей и размеров |
-| validate-policy (0.9) | JSON политики | валидация и требования к сборке |
+| inspect | Directory/archive | Full or filtered inventory, logical sizes, and SHA-256 |
+| diff | Two directories, archives, or saved inventories | File changes; optional grouping and summary mode |
+| check | Directory/archive, optional policy and baseline | Violations with numeric values, report/inventory saving |
+| metadata / metadata-diff | npm or wheel | Limited metadata set or its diff |
+| verify-wheel | Wheel | RECORD verification |
+| duplicates | Directory/archive/full inventory | Exact duplicate groups |
+| validate-inventory | Full JSON inventory | Structural validation |
+| compression | ZIP | Compressed sizes and methods |
+| manifest / verify-manifest | Explicit relative paths and manifest | Create/verify SHA-256 |
+| manifest-diff (0.9) | Two manifests | Changes in relative paths, hashes, and sizes |
+| validate-policy (0.9) | Policy JSON | Validation and build requirements |
 
-`--format json` выводит машинный JSON; text, Markdown и HTML предназначены для человека. `--limit` не обрезает JSON. Ошибки ввода идут в stderr, прогресс — тоже в stderr. Разбор аргументов осуществляется CLI, а не shell.
+`--format json` outputs machine-readable JSON; text, Markdown, and HTML are for humans. `--limit` does not truncate JSON. Input errors go to stderr, as does progress. Argument parsing is handled by the CLI, not the shell.
 
-## Коды завершения
+## Exit codes
 
-- 0: команда успешно выполнена (политика/проверка целостности прошла).
-- 1: нарушения check/verify-manifest/verify-wheel, расхождения при --fail-on-change или дубликаты при --fail-on-duplicates. Без соответствующего флага сам факт различий не считается ошибкой diff.
-- 2: неверный аргумент, некорректный вход, превышение лимита, недоступный источник.
-- 130: прерывание пользователем во время выполнения.
+- 0: command completed successfully (policy/integrity check passed).
+- 1: check/verify-manifest/verify-wheel violations, differences with --fail-on-change, or duplicates with --fail-on-duplicates. Without the respective flag, differences alone are not a diff error.
+- 2: invalid argument, invalid input, limit exceeded, or inaccessible source.
+- 130: interrupted by the user during execution.
 
-## Форматы
+## Formats
 
-Схема [отчётов 1](../schemas/report-v1.schema.json) допускает добавление новых полей без изменения смысла старых; версии программы и схемы независимы. Полный `inspect` как вход для baseline, манифест и [политика](../schemas/policy-v1.schema.json) проверяются строже: не добавляйте произвольные поля в сохранённые входы. За несовместимым изменением следует новая версия формата и инструкция миграции.
+The [report schema 1](../schemas/report-v1.schema.json) allows new fields without changing the meaning of existing ones; program and schema versions are independent. Full `inspect` as baseline input, manifests, and [policies](../schemas/policy-v1.schema.json) are validated more strictly: do not add arbitrary fields to saved inputs. Incompatible changes require a new format version and migration instructions.
 
-Ограничения, которые не гарантируются как стабильные: человекочитаемое оформление, порядок диагностик разных правил, эвристики распознавания форматов/переименований на неоднозначных данных, скорость обработки, опциональные диагностические параметры. Сетевые источники и дополнительные архивные форматы остаются вне стабильного контракта. Утилита не выполняет файлы и не заменяет проверку доверенного источника или цифровой подписи.
+Not guaranteed stable: human-readable formatting, diagnostic order across different rules, format/rename detection heuristics for ambiguous data, processing speed, and optional diagnostic options. Network sources and additional archive formats remain outside the stable contract. The tool does not execute files and does not replace verifying a trusted source or digital signature.
 
-## Обновление
+## Upgrading
 
-1. Сохраните прежний wheel или zipapp и используемые политики, манифесты и полные списки.
-2. Установите новый опубликованный wheel в отдельное окружение с Python 3.10+ или запустите zipapp рядом со старым. Для разработки — pip install из проверенного checkout main; не смешивайте файлы опубликованной и dev-версии.
-3. Сверьте --version и SHA256SUMS.txt из релиза; запустите --help, validate-inventory и verify-manifest на прежних данных. До обновления GitHub Action зафиксируйте прежний тег; после выпуска нового тега перейдите на него в тестовой ветке.
-4. На 0.9 запустите validate-policy, удалите одинаковые шаблоны внутри одного списка и исправьте некорректные пути. Повторите check с прежней базой и сравните JSON/код выхода.
-5. Если результаты неожиданно различаются, сохраните отчёты, вернитесь к предыдущему zipapp/окружению и создайте issue с минимальным примером. Форматы не изменяются автоматически.
+1. Save the previous wheel or zipapp and the policies, manifests, and full inventories you use.
+2. Install the newly published wheel in a separate environment with Python 3.10+ or run the zipapp alongside the old one. For development, pip install from a verified main checkout; do not mix published and dev-version files.
+3. Verify --version and the release SHA256SUMS.txt; run --help, validate-inventory, and verify-manifest against old data. Before updating the GitHub Action, pin the old tag; after the new tag is released, switch to it in a test branch.
+4. On 0.9, run validate-policy, remove identical patterns within each list, and fix invalid paths. Repeat check against the old baseline and compare JSON and exit codes.
+5. If results differ unexpectedly, save reports, revert to the previous zipapp/environment, and open an issue with a minimal example. Formats are not automatically migrated.
 
-## Критерии готовности 1.0
+## 1.0 readiness criteria
 
-- Все обязательства формата и кодов выхода покрыты регрессиями, в том числе опубликованными данными 0.2.1, 0.6.0 и 0.7.0.
-- CI зелёный на поддерживаемых ОС и версиях Python; пакеты проходят отдельные проверки установки, содержимого и версий.
-- Опубликованы релизные заметки, SHA-256, манифест и проверенные wheel/zipapp. Тег, версия программы, Action и релизные примеры согласованы.
-- Нет известных блокирующих дефектов совместимости и целостности, полностью проверены обновление, откат и контроль ограничений на реальных сборках.
-- 1.0 не считается выпущенной, пока не выполнена проверка публикации и не закрыты найденные блокеры.
+- All format and exit code commitments are covered by regression tests, including published 0.2.1, 0.6.0, and 0.7.0 data.
+- CI passes on supported OS and Python versions; packages pass separate installation, content, and version checks.
+- Release notes, SHA-256, manifest, and verified wheel/zipapp are published. Tag, program version, Action, and release examples agree.
+- No known blocking compatibility or integrity defects; upgrades, rollbacks, and limits are fully verified against real builds.
+- 1.0 is not considered released until publication has been verified and discovered blockers have been closed.

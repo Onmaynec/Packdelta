@@ -1,4 +1,4 @@
-name: Проверка сборки
+name: Check build
 
 on:
   pull_request:
@@ -11,9 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Собрать архив
+      - name: Build archive
         run: python scripts/build.py
-      - name: Проверить архив
+      - name: Check archive
         id: check
         uses: Onmaynec/packdelta@v0.9.0
         with:
@@ -21,7 +21,7 @@ jobs:
           policy: release-policy.json
           report-output: packdelta-report.json
           annotations: "true"
-      - name: Сохранить отчёт
+      - name: Upload report
         if: always() && steps.check.outputs.report != ''
         uses: actions/upload-artifact@v4
         with:

@@ -1,51 +1,51 @@
-# Отчёты о больших сборках
+# Reports for large builds
 
-Обычный `diff` отображает каждое изменение в составе сборки. Для первичного анализа необязательно формировать весь список.
+Ordinary `diff` displays every change to build contents. For initial analysis, creating the full list is not necessary.
 
-## Группировка
+## Grouping
 
 ```sh
 packdelta diff old.zip new.zip --group-by 1
 packdelta diff old.zip new.zip --group-by 2 --format json
 ```
 
-Глубина задаётся числом от 1 до 5. Например, `src/assets/icon.svg` входит в группу `src` при глубине 1 и в `src/assets` при глубине 2. Файлы в корне относятся к группе `.`. Показываются только группы, где есть изменения, а размер и число файлов в группе включают неизменённые файлы. При фильтрации оба показателя относятся к выбранной области.
+Depth is a number from 1 to 5. For example, `src/assets/icon.svg` belongs to group `src` at depth 1 and `src/assets` at depth 2. Root-level files belong to group `.`. Only groups with changes are displayed; group sizes and file counts include unchanged files. With filtering, both metrics refer to the selected scope.
 
-JSON в этом режиме содержит общую статистику и `detail: "groups"`, `group_depth`, `groups`. Для каждой группы указываются путь, размеры и число файлов до и после, дельта размера и количество изменений каждого типа. Поле `changes` отсутствует.
+JSON in this mode contains overall statistics and `detail: "groups"`, `group_depth`, and `groups`. Each group includes path, sizes and file counts before and after, size delta, and counts by change type. The `changes` field is omitted.
 
-## Только итог
+## Summary only
 
 ```sh
 packdelta diff old.zip new.zip --summary-only --format json
 ```
 
-Размеры, счётчики и коды завершения совпадают с обычным сравнением; JSON содержит `detail: "summary"` вместо списка `changes`. Параметры `--group-by` и `--summary-only` взаимоисключающие. Они не пропускают хеширование и проверку входных архивов.
+Sizes, counts, and exit codes match ordinary comparisons; JSON contains `detail: "summary"` instead of a `changes` list. `--group-by` and `--summary-only` are mutually exclusive. Neither skips hashing or input archive validation.
 
-## Переименования и перемещения
+## Renames and moves
 
 ```sh
 packdelta diff old.zip new.zip --detect-renames
 packdelta diff baseline.json new.zip --detect-renames --group-by 2 --format json
 ```
 
-После сравнения путей Packdelta ищет пары среди удалённых и добавленных файлов. Сопоставление выполняется только при совпадении размера и SHA-256, если для этого содержимого есть ровно один удалённый и один добавленный файл. Неизменённые пути не участвуют в поиске; при фильтрации учитываются только выбранные пути. Изменённое при перемещении содержимое не распознаётся как переименование. Совпадение является эвристикой на основе содержимого, а не доказательством истории файла.
+After comparing paths, Packdelta searches for pairs among removed and added files. Matching requires identical size and SHA-256 and exactly one removed and one added file with that content. Unchanged paths are excluded from matching; filtering considers only selected paths. Content changed during a move is not recognized as a rename. A match is a content-based heuristic, not proof of file history.
 
-В подробном JSON запись имеет `status: "renamed"`, поле `path` содержит новый путь, а `before.path` — старый. `delta_bytes` равно нулю. Если изменилось право на выполнение, его старое и новое значение видны в `before.executable` и `after.executable`; отдельная запись `mode` для той же пары не создаётся.
+In detailed JSON, an entry has `status: "renamed"`; `path` contains the new path and `before.path` the old path. `delta_bytes` is zero. If executable permission changed, its old and new values appear in `before.executable` and `after.executable`; a separate `mode` entry is not created for the same pair.
 
-С флагом `counts.renamed` присутствует во всех режимах (в том числе при нулевом числе переименований), а совпавшая пара не увеличивает `added` и `removed`. `--fail-on-change` учитывает переименования. Без флага прежние поля и счётчики сохраняются.
+With the flag, `counts.renamed` is present in all modes (including zero renames), and a matched pair does not increase `added` or `removed`. `--fail-on-change` considers renames. Without the flag, previous fields and counts are retained.
 
-При группировке `counts.renamed` группы относится к новому пути, а `counts.renamed_out` — к уходящим в другую группу файлам. При переименовании внутри группы учитывается только `renamed`. Поэтому перемещение между группами отображается в обеих строках, но в общей статистике считается один раз. Дельты размеров групп учитывают обе стороны перемещения. В режиме переименований для сопоставления требуется дополнительная память, пропорциональная числу изменённых путей, даже с `--summary-only`.
+When grouping, group `counts.renamed` refers to the new path and `counts.renamed_out` to files leaving for another group. A rename within a group counts only toward `renamed`. Therefore, moving between groups appears in both rows but is counted once in the overall statistics. Group size deltas account for both sides of the move. Rename matching requires additional memory proportional to the number of changed paths, even with `--summary-only`.
 
-[Машиночитаемая схема JSON и примеры](json-contract.md).
+[Machine-readable JSON schema and examples](json-contract.md).
 
-## Прогресс и измерения
+## Progress and measurements
 
-Параметр `--progress` поддерживается всеми командами. При чтении печатается сообщение не реже чем по достижении очередных 1000 записей или 64 МиБ обработанных данных, а по завершении — итог для каждого источника. Загрузка сохранённого списка сообщает итог после валидации. Сообщения идут в stderr; stdout остаётся отчётом.
+`--progress` is supported by all commands. Reading prints a message at least at each subsequent 1000 entries or 64 MiB of processed data, then a result for each source on completion. Loading a saved inventory reports a result after validation. Messages go to stderr; stdout remains the report.
 
-В каталоге репозитория выполните:
+In the repository directory, run:
 
 ```sh
 python scripts/benchmark.py --files 10000 --bytes-per-file 1024 --runs 5
 ```
 
-Сценарий создаёт две временные ZIP-сборки без сжатия, с одинаковыми путями и изменённым содержимым каждого десятого файла. Измеряется медианное время запуска CLI и размер JSON для обычного просмотра, сравнения, группировки и краткого итога. Для сравнения с предыдущим релизом можно передать путь к его каталогу `src` через `--baseline-src`. Результаты зависят от накопителя, кэша файловой системы, ОС и Python. Это синтетический тест, а не гарантия одинакового ускорения для всех архивов.
+The script creates two temporary uncompressed ZIP builds with identical paths and modified content in every tenth file. It measures median CLI runtime and JSON size for ordinary inspection, comparison, grouping, and summary. To compare with a prior release, pass the path to its `src` directory through `--baseline-src`. Results depend on storage, filesystem cache, OS, and Python. This is a synthetic test, not a guarantee of uniform speedup for all archives.

@@ -1,64 +1,64 @@
-# Манифест контрольных сумм релиза
+# Release checksum manifest
 
-Манифест полезен, когда релиз состоит из нескольких файлов и нужна проверка их целостности как набора.
+A manifest is useful when a release consists of several files and needs integrity verification as a set.
 
-## Создание
+## Creation
 
 ```sh
 packdelta manifest dist app.zip app.whl --output release.json
 ```
 
-Первый аргумент — существующий корневой каталог. Далее перечисляются имена файлов относительно него: например, `linux/app.tar.gz` и `windows/app.zip`. Нужен хотя бы один файл; порядок аргументов не влияет на результат. Архивы не распаковываются: SHA-256 рассчитывается по полному содержимому каждого готового файла. Сеть не используется.
+The first argument is an existing root directory. List filenames relative to it, e.g. `linux/app.tar.gz` and `windows/app.zip`. At least one file is required; argument order does not affect the result. Archives are not extracted: SHA-256 is calculated over the complete contents of each finished file. No network is used.
 
-Манифест — UTF-8 JSON с `schema_version: 1`, `command: "manifest"`, `file_count`, `total_bytes` и массивом `files` (путь, размер, SHA-256), отсортированным по пути. В нём нет абсолютных путей, времени создания или сведений о компьютере. С параметром `--format json` stdout содержит те же данные, что и созданный файл.
+The manifest is UTF-8 JSON with `schema_version: 1`, `command: "manifest"`, `file_count`, `total_bytes`, and a `files` array (path, size, SHA-256) sorted by path. It contains no absolute paths, creation times, or host information. With `--format json`, stdout contains the same data as the generated file.
 
-Выходной путь должен оканчиваться на `.json`. Существующий файл никогда не заменяется; выберите новое имя. Запись происходит во временный файл и публикуется атомарно с помощью жёсткой ссылки. На файловых системах без поддержки жёстких ссылок создание завершается ошибкой, не оставляя частичного манифеста.
+The output path must end in `.json`. An existing file is never replaced; choose a new name. Writing occurs in a temporary file and is published atomically using a hard link. On filesystems without hard-link support, creation fails without leaving a partial manifest.
 
-## Проверка
+## Verification
 
 ```sh
 packdelta verify-manifest dist release.json
 packdelta verify-manifest dist release.json app.zip app.whl --format json
 ```
 
-Без списка имён проверяются все записи манифеста. При явном списке проверяется точное совпадение области с манифестом. Неперечисленные файлы каталога не исследуются: для поиска лишних файлов передайте полный ожидаемый набор из процесса сборки.
+Without a list of names, all manifest entries are verified. With an explicit list, the scope must match the manifest exactly. Unlisted directory files are not examined: to detect unexpected files, provide the complete expected set from your build process.
 
-| Правило | Значение |
+| Rule | Meaning |
 | --- | --- |
-| `manifest_missing` | Файл из проверяемой области не найден на диске |
-| `manifest_not_selected` | Запись манифеста отсутствует в явно переданном списке |
-| `manifest_unexpected` | Имя в списке отсутствует в манифесте |
-| `manifest_size` | Размер не совпадает (actual — измеренный; limit — ожидаемый) |
-| `manifest_hash` | SHA-256 не совпадает (actual_sha256 и expected_sha256) |
+| `manifest_missing` | File in the checked scope is not found on disk |
+| `manifest_not_selected` | Manifest entry is absent from the explicitly supplied list |
+| `manifest_unexpected` | Name in the list is absent from the manifest |
+| `manifest_size` | Size mismatch (actual — measured; limit — expected) |
+| `manifest_hash` | SHA-256 mismatch (actual_sha256 and expected_sha256) |
 
-Один файл может иметь два нарушения. Код завершения 0 означает успешную проверку, 1 — несоответствия, 2 — ошибку ввода, некорректный манифест или невозможность безопасно прочитать файл. `--limit` сокращает только человекочитаемый отчёт.
+One file may have two violations. Exit code 0 means successful verification, 1 means mismatches, and 2 means an input error, invalid manifest, or inability to read a file safely. `--limit` shortens only the human-readable report.
 
-## Сравнение двух релизов (с версии 0.9.0)
+## Comparing two releases (since version 0.9.0)
 
 ```sh
 packdelta manifest-diff old-release.json new-release.json
 packdelta manifest-diff old-release.json new-release.json --summary-only --format json --fail-on-change
 ```
 
-Команда строго проверяет оба манифеста тем же загрузчиком, что и `verify-manifest`. Файлы релиза не открываются, сеть не используется. По точным относительным путям выводятся записи `added`, `removed`, `modified` и `unchanged`, прежние и новые размеры и SHA-256, прирост размера (новый минус старый). Изменение хеша при одинаковом размере тоже считается изменением. Переименования считаются удалением и добавлением; отчёт отсортирован по пути.
+The command strictly validates both manifests using the same loader as `verify-manifest`. Release files are not opened and the network is not used. Entries are reported by exact relative paths as `added`, `removed`, `modified`, and `unchanged`, with old and new sizes and SHA-256, plus size growth (new minus old). A hash change at the same size counts as a change. Renames count as removal and addition; the report is sorted by path.
 
-`--summary-only` оставляет счётчики, размеры наборов и суммарный прирост, без отдельных записей. Доступны `text`, `json`, `markdown`, `html`; `--limit` сокращает только человекочитаемые таблицы. Код 0 — корректное сравнение; с `--fail-on-change` код 1 при любом добавлении, удалении или изменении; код 2 — неверный вход или превышение лимитов. JSON содержит `schema_version: 1`, `command: "manifest-diff"`, `detail`, `before`, `after`, `delta_bytes`, `counts` и, в полном режиме, `entries`.
+`--summary-only` retains counts, bundle sizes, and total growth without individual entries. Formats `text`, `json`, `markdown`, and `html` are available; `--limit` only truncates human-readable tables. Code 0 means a valid comparison; with `--fail-on-change`, code 1 indicates any addition, removal, or modification; code 2 indicates invalid input or exceeded limits. JSON contains `schema_version: 1`, `command: "manifest-diff"`, `detail`, `before`, `after`, `delta_bytes`, `counts`, and, in full mode, `entries`.
 
-## Ограничения
+## Limitations
 
-В именах используются прямые слеши. Абсолютные пути, `..`, ссылки, специальные файлы, конфликтующие без учёта регистра и непереносимые на Windows имена отклоняются. Корневой каталог должен существовать и не быть ссылкой. Лимиты `--max-entries`, `--max-member-bytes`, `--max-total-bytes` и `--max-input-bytes` применяются к явно указанным файлам и к манифесту; размер JSON дополнительно ограничен 64 МиБ. Создавайте и проверяйте манифест после завершения сборки, не меняя файлы параллельно.
+Names use forward slashes. Absolute paths, `..`, links, special files, case-insensitive conflicts, and names not portable to Windows are rejected. The root directory must exist and cannot be a link. Limits `--max-entries`, `--max-member-bytes`, `--max-total-bytes`, and `--max-input-bytes` apply to explicitly specified files and the manifest; JSON size is additionally limited to 64 MiB. Create and verify manifests after the build finishes, without modifying files concurrently.
 
-SHA-256 проверяет соответствие доверенному манифесту, но не авторство. Если злоумышленник заменит и файл, и манифест, сама проверка не обнаружит подмену. Скачивайте манифест по доверенному каналу или подписывайте его отдельно.
+SHA-256 verifies consistency with a trusted manifest, not authorship. If an attacker replaces both the file and the manifest, verification alone will not detect the substitution. Download the manifest through a trusted channel or sign it separately.
 
-## Пример в CI
+## CI example
 
-В релизном задании после сборки:
+In the release job after building:
 
 ```sh
 packdelta manifest dist app.zip app.whl --output release.json
 packdelta verify-manifest dist release.json app.zip app.whl
 ```
 
-Передайте `release.json` и сами артефакты на этап публикации, повторите проверку перед отправкой. Указанные команды не требуют сторонних библиотек.
+Pass `release.json` and the artifacts themselves to the publishing stage; repeat verification before uploading. These commands require no third-party libraries.
 
-[Контракт JSON](json-contract.md) · [Пример манифеста](../schemas/examples/manifest.json)
+[JSON contract](json-contract.md) · [Example manifest](../schemas/examples/manifest.json)

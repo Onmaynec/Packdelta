@@ -48,16 +48,16 @@ def measure(arguments, runs, source, memory=False):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Измерение времени обработки воспроизводимых ZIP-сборок.")
+    parser = argparse.ArgumentParser(description="Measure processing time for reproducible ZIP builds.")
     parser.add_argument("--files", type=int, default=10000)
     parser.add_argument("--bytes-per-file", type=int, default=1024)
     parser.add_argument("--runs", type=int, default=3)
     parser.add_argument("--baseline-src", type=Path)
-    parser.add_argument("--measure-memory", action="store_true", help="пик Python-аллокаций; отдельный запуск")
+    parser.add_argument("--measure-memory", action="store_true", help="peak Python allocations; separate run")
     args = parser.parse_args(argv)
     if not (1 <= args.files <= 100000 and 1 <= args.bytes_per_file <= 1024**2 and
             args.files * args.bytes_per_file <= 512 * 1024**2 and 1 <= args.runs <= 10):
-        parser.error("параметры вне допустимых пределов")
+        parser.error("parameters out of range")
     with tempfile.TemporaryDirectory(prefix="packdelta-benchmark-") as temp:
         before, after = Path(temp) / "before.zip", Path(temp) / "after.zip"
         make_archive(before, args.files, args.bytes_per_file)

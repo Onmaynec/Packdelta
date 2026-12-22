@@ -1,8 +1,8 @@
-# Сжатый объём ZIP
+# ZIP compressed size
 
-Обычные команды измеряют логические размеры файлов и сравнивают SHA-256 распакованного содержимого. Уровень сжатия, заголовки и прочие данные контейнера могут меняться даже при одинаковом содержимом.
+Ordinary commands measure logical file sizes and compare SHA-256 of decompressed content. Compression level, headers, and other container data may change even when contents are identical.
 
-## Просмотр
+## Inspection
 
 ```sh
 packdelta compression dist/app.zip
@@ -10,21 +10,21 @@ packdelta compression dist/package.whl --format json
 packdelta compression dist/app.apk --include "assets/**" --summary-only
 ```
 
-Поддерживаются ZIP, wheel, JAR, WAR, APK, AAB и PYZ. TAR, каталоги и сохранённые списки `inspect` не содержат нужных сведений и не принимаются. Используются размеры и методы из центрального каталога ZIP; файлы полностью сканируются с обычными проверками путей, типов, лимитов и целостности. Файлы не извлекаются. Применение фильтров не отключает проверки исключённых записей.
+ZIP, wheel, JAR, WAR, APK, AAB, and PYZ are supported. TAR, directories, and saved `inspect` inventories lack the required information and are not accepted. Sizes and methods come from the ZIP central directory; files are fully scanned with the usual path, type, limit, and integrity checks. Files are not extracted. Filtering does not disable validation of excluded entries.
 
-| Поле | Значение |
+| Field | Meaning |
 | --- | --- |
-| `compressed_bytes` | Сумма размеров сжатых данных файлов |
-| `artifact.expanded_bytes` | Суммарный исходный объём |
-| `non_file_bytes` | Размер архива минус сумма сжатых размеров файлов |
-| `ratio` | Сжатый / исходный объём, округлённый до шести знаков; `null` для нулевого исходного объёма |
-| `files[].method` | Числовой идентификатор метода ZIP (0 — без сжатия, 8 — DEFLATE) |
+| `compressed_bytes` | Sum of compressed file data sizes |
+| `artifact.expanded_bytes` | Total original size |
+| `non_file_bytes` | Archive size minus the sum of compressed file sizes |
+| `ratio` | Compressed / original size, rounded to six decimal places; `null` for zero original size |
+| `files[].method` | Numeric ZIP method identifier (0 — stored, 8 — DEFLATE) |
 
-В `files` строки отсортированы по уменьшению сжатого объёма, при равенстве — по пути. Коэффициент может превышать 1, например для коротких файлов. `non_file_bytes` включает заголовки, центральный каталог, комментарии, записи каталогов и другие данные, не относящиеся к сжатым данным обычных файлов. Это остаток размера контейнера, а не оценка возможной экономии.
+Rows in `files` are sorted by descending compressed size, then by path for ties. The ratio may exceed 1, for example with short files. `non_file_bytes` includes headers, central directory, comments, directory entries, and other data that is not compressed regular-file data. It is the remaining container size, not an estimate of possible savings.
 
-`--include`, `--exclude` и `--strip-components` действуют как в `inspect`. Для выбранных путей суммарный размер самого архива и `non_file_bytes` равны `null`: служебные данные нельзя точно распределить между выбранными файлами. `--summary-only` убирает список `files`, оставляя итоги.
+`--include`, `--exclude`, and `--strip-components` behave as in `inspect`. For selected paths, total archive size and `non_file_bytes` are `null`: overhead cannot be precisely attributed to selected files. `--summary-only` omits the `files` list while retaining totals.
 
-## Сравнение
+## Comparison
 
 ```sh
 packdelta diff old.zip new.zip --compressed
@@ -32,16 +32,16 @@ packdelta diff old.whl new.whl --compressed --group-by 1 --format markdown
 packdelta diff old.zip new.zip --compressed --summary-only --fail-on-change
 ```
 
-Флаг добавляет независимое поле `compression` в JSON. Оно содержит состояние `before` и `after`, `delta_bytes` сжатых данных, `non_file_delta_bytes` оставшейся части контейнера и счётчики:
+The flag adds an independent `compression` field to JSON. It contains `before` and `after` states, compressed data `delta_bytes`, remaining container `non_file_delta_bytes`, and counts:
 
-- `added` и `removed` — новые и удалённые пути, включая пустые файлы.
-- `changed` — совпадающий путь с изменённым содержимым, если также изменился сжатый размер или метод.
-- `repacked` — совпадающий путь с прежним размером и SHA-256, но другим сжатым размером или методом.
+- `added` and `removed` — new and deleted paths, including empty files.
+- `changed` — matching path with changed content if compressed size or method also changed.
+- `repacked` — matching path with unchanged size and SHA-256 but a different compressed size or method.
 
-Если изменилось только содержимое при одинаковом сжатом размере и методе, изменение уже видно в основной части `diff`. Два потока сжатых данных с одинаковыми размерами и методом не различаются; это не побайтовое сравнение контейнеров.
+If only contents changed and compressed size and method are unchanged, the change already appears in the main `diff` result. Two compressed data streams of identical size and method are not distinguished; this is not a byte-for-byte container comparison.
 
-Подробный отчёт содержит `compression.changes` с прежними и новыми размерами и методами. `--group-by` показывает отдельные `compression.groups` по каталогам, включая неизменённые файлы в суммах каталогов с изменениями. `--summary-only` не выводит отдельные пути. При сочетании с `--detect-renames` основное сравнение сопоставляет переименования, а статистика упаковки независимо учитывает старый и новый пути.
+The detailed report contains `compression.changes` with old and new sizes and methods. `--group-by` displays separate directory-level `compression.groups`, including unchanged files in totals for directories with changes. `--summary-only` omits individual paths. When combined with `--detect-renames`, the main comparison matches renames while packaging statistics independently account for old and new paths.
 
-`--fail-on-change` при включённом анализе сжатия учитывает содержимое, изменения размеров или методов записей и изменение `non_file_delta_bytes` (если доступно). Изменения размера контейнера без изменения сжатого содержимого могут быть видны только в последнем поле. При фильтрации этот показатель недоступен. Без флага поведение и формат обычного сравнения не меняются.
+`--fail-on-change` with compression analysis enabled considers content, entry size or method changes, and changes in `non_file_delta_bytes` (when available). Container size changes without compressed content changes may appear only in the latter field. This metric is unavailable with filtering. Without the flag, ordinary comparison behavior and format are unchanged.
 
-[Контракт JSON](json-contract.md) · [Пример отчёта](../schemas/examples/diff-compressed.json)
+[JSON contract](json-contract.md) · [Example report](../schemas/examples/diff-compressed.json)
